@@ -1,19 +1,22 @@
 ---
 sidebar_position: 1
 title: XQuery Overview
-description: Query XML, DOM, and tree-shaped data with the DortDB XQuery language.
+description:
+  Query XML, DOM, and tree-shaped data with the DortDB XQuery language.
 ---
 
 # XQuery
 
-[`@dortdb/lang-xquery`](../api/@dortdb/lang-xquery/default-export/functions/XQuery.md) adds XQuery to DortDB. It is the language for **tree-shaped
-and XML-like data**, such as DOM documents, parsed XML, and similar hierarchical
-structures, and it brings XPath path navigation together with FLWOR
-transformations.
+[`@dortdb/lang-xquery`](../api/@dortdb/lang-xquery/index.md) adds XQuery to
+DortDB. It is the language for **tree-shaped and XML-like data**: DOM documents,
+parsed XML, and similar hierarchical structures. It brings XPath path navigation
+together with FLWOR transformations.
 
 XQuery works on **sequences** of values. Sequences never nest (a sequence of
-sequences is flattened), a single value is a sequence of length one, and an empty
-sequence stands in for "no value".
+sequences is flattened), a single value is a sequence of length one, and an
+empty sequence stands in for "no value".
+
+## Setup
 
 ```ts
 import { DortDB } from '@dortdb/core';
@@ -68,21 +71,26 @@ db.query('(5 to 10)[. mod 2 eq 1]'); // data: [5, 7, 9]
 
 ## The DOM adapter
 
-By default XQuery reads data through [`DomDataAdapter`](../api/@dortdb/lang-xquery/default-export/classes/DomDataAdapter.md),
+By default XQuery reads data through
+[`DomDataAdapter`](../api/@dortdb/lang-xquery/default-export/classes/DomDataAdapter.md),
 which expects DOM globals (`document`, `Node`, and friends).
 
-- **In the browser** these are available, so [`XQuery()`](../api/@dortdb/lang-xquery/default-export/functions/XQuery.md) works directly.
+- **In the browser** these are available, so
+  [`XQuery()`](../api/@dortdb/lang-xquery/default-export/functions/XQuery.md)
+  works directly.
 - **In Node.js** there is no DOM by default. Supply a document from a DOM
-  implementation (e.g. [`jsdom`](https://github.com/jsdom/jsdom)), as in `XQuery({ adapter: new DomDataAdapter(doc) })`,
-  and make the DOM globals available, or provide a custom adapter that targets
-  your own data shape. See
+  implementation (e.g. [`jsdom`](https://github.com/jsdom/jsdom)), as in
+  `XQuery({ adapter: new DomDataAdapter(doc) })`, and make the DOM globals
+  available, or provide a custom adapter that targets your own data shape. See
   [Data Sources & Adapters](../guides/data-sources-and-adapters.md).
 
 ## Learn more
 
 - [XQuery Dialect & Restrictions](./dialect.md): the supported subset and what
   is intentionally left out.
-- The API reference for [`XQuery`](../api/@dortdb/lang-xquery/default-export/functions/XQuery.md),
+- The API reference for
+  [`XQuery`](../api/@dortdb/lang-xquery/default-export/functions/XQuery.md),
   [`XQueryConfig`](../api/@dortdb/lang-xquery/default-export/interfaces/XQueryConfig.md),
-  [`XQueryDataAdapter`](../api/@dortdb/lang-xquery/default-export/interfaces/XQueryDataAdapter.md), and
+  [`XQueryDataAdapter`](../api/@dortdb/lang-xquery/default-export/interfaces/XQueryDataAdapter.md),
+  and
   [`DomDataAdapter`](../api/@dortdb/lang-xquery/default-export/classes/DomDataAdapter.md).

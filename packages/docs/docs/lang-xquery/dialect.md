@@ -21,7 +21,8 @@ expressions, FLWOR, and sequence operations.
 - `cast` expressions (the only typing construct that is supported).
 
 XQuery contributes its own plan operators (such as tree navigation) that extend
-the shared algebra; see the [language mapping](../formalism/language-mapping.md).
+the shared algebra; see the
+[language mapping](../formalism/language-mapping.md).
 
 ## Not implemented, and not planned
 
@@ -52,25 +53,17 @@ These may be added in the future but are not available today:
 
 Only a subset of the XQuery/XPath standard-library functions is implemented, so
 some functions you know from full XQuery engines may be missing. Missing
-functions can be supplied as [extensions](../guides/extending/functions-and-aggregates.md).
+functions can be supplied as
+[extensions](../guides/extending/functions-and-aggregates.md).
 
-XQuery functions automatically receive the [current dynamic context](../api/@dortdb/lang-xquery/default-export/interfaces/FnContext.md) as their last argument,
-so they can access the current item, position, and size. Additionally, arguments of
-aggregates, functions and castables are by default [atomized](https://www.w3.org/TR/xquery-30/#id-atomization),
-but it is possible to opt out of that behavior:
+Two XQuery specifics apply to any function you add:
 
-```ts
-/** XQuery-specific extension of {@link Fn} that can suppress automatic argument atomization. */
-export interface XQueryFn extends Fn {
-  /** When `true`, arguments are passed as-is, bypassing XQuery atomization. */
-  skipAtomization?: boolean;
-}
-```
-
-## XQuery and tuples
-
-XQuery streams named tuples _within_ a FLWOR expression, but it cannot accept or
-produce tuples at its boundaries; a FLWOR expression returns a flattened
-sequence of opaque items. This matters when embedding XQuery in another language:
-an XQuery block yields item(s), not rows. See
-[Cross-language Queries](../guides/cross-language-queries.md).
+- Functions automatically receive the
+  [current dynamic context](../api/@dortdb/lang-xquery/default-export/interfaces/FnContext.md)
+  as their last argument, so they can read the current item, position, and size.
+- Arguments of functions, aggregates and castables are
+  [atomized](https://www.w3.org/TR/xquery-30/#id-atomization) by default. Set
+  [`skipAtomization: true`](../api/@dortdb/lang-xquery/default-export/interfaces/XQueryFn.md#skipatomization)
+  on an
+  [`XQueryFn`](../api/@dortdb/lang-xquery/default-export/interfaces/XQueryFn.md)
+  to receive them as-is.

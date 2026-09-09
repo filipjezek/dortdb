@@ -1,27 +1,35 @@
 ---
-sidebar_position: 5
+sidebar_position: 7
 title: Authoring a Language
-description: The pieces required to add a whole new query language.
+description:
+  The checklist for adding a whole new query language, in build order.
 ---
 
 # Authoring a Language
 
-Adding a language is the most involved extension point. This page outlines the
-pieces involved; the provided language packages ([`@dortdb/lang-sql`](../../api/@dortdb/lang-sql/index.md),
-[`@dortdb/lang-cypher`](../../api/@dortdb/lang-cypher/index.md), [`@dortdb/lang-xquery`](../../api/@dortdb/lang-xquery/index.md)) are the best worked references, and
-a language is registered exactly like the provided ones: as [`mainLang`](../../api/@dortdb/core/default-export/interfaces/DortDBConfig.md#mainlang) or in
+Adding a language is the largest extension point, and it is the one the provided
+packages exist to demonstrate: a new language registers exactly like they do, as
+[`mainLang`](../../api/@dortdb/core/default-export/interfaces/DortDBConfig.md#mainlang)
+or in
 [`additionalLangs`](../../api/@dortdb/core/default-export/interfaces/DortDBConfig.md#additionallangs).
 
-## 1. A parser that cooperates with language switching
+This page is the checklist, in the order you will build it. There is no
+end-to-end example here, because the smallest honest one is a parser plus a plan
+builder plus a visitor set, several thousand lines. Read
+[`@dortdb/lang-sql`](../../api/@dortdb/lang-sql/index.md) as the relational
+reference and [`@dortdb/lang-xquery`](../../api/@dortdb/lang-xquery/index.md) as
+the reference for a language that adds its own operators.
 
-The parser turns query text into an AST. Because any language can be nested
-inside any other, a parser must handle **language switches**: when it encounters
-a `LANG <name>` block it hands off to another parser, and it must know when to
-**stop**, even with input remaining, either at an explicit `LANG EXIT` keyword or
-when it would leave its own scope (for example a closing parenthesis).
+## 1. A parser that can be interrupted
 
-The parser therefore returns both the parsed AST **and any unparsed remainder**,
-so an outer parser can resume. For example, parsing the nested block in:
+The parser turns query text into an AST. Because any language can be nested in
+any other, it must handle **language switches** in both directions: hand off to
+another parser at a `LANG <name>` block, and know when to **stop** even with
+input remaining, at an explicit `LANG EXIT`, or when it would leave its own
+scope, for example at a closing parenthesis.
+
+So the parser returns the parsed AST **and any unparsed remainder**, letting the
+outer parser resume. Parsing the nested block in
 
 ```sql
 SELECT t1.attr1 FROM (
@@ -30,45 +38,43 @@ SELECT t1.attr1 FROM (
 ) AS t1 WHERE attr1 > 3
 ```
 
-the nested parser should stop at the `)` and return the remaining
-`) AS t1 WHERE attr1 > 3` to the SQL parser.
+the nested parser should stop at the `)` and hand `) AS t1 WHERE attr1 > 3` back
+to SQL.
 
-## 2. Building the logical plan
+## 2. A logical plan builder
 
-From the AST, the language builds an initial [logical plan](../../formalism/algebra.md).
-If the unified algebra is not enough, the language may define **new plan
-operators**, but it must then handle them in **every visitor pass** the engine
-runs over the plan (dependency analysis, renaming, execution, and so on). The
-full set of passes, what each one does, and default implementations are covered
-in [Plan Visitors](../../core/plan-visitors.md). A language is described by a
-descriptor whose `visitors` map provides these implementations:
-
-```ts
-export function MyLang(config?: MyLangConfig): MyLangLanguage {
-  return {
-    name: 'mylang',
-    // ...parser, serializer, data adapter...
-    visitors: {
-      attributeRenamer: MyLangAttributeRenamer, // extends the core AttributeRenamer
-      // ...one per core visitor...
-    },
-  };
-}
-```
+From the AST, build a plan of
+[unified-algebra operators](../../formalism/algebra.md). This is the one visitor
+with no core default. It is what makes the language registerable at all. See
+[how the provided languages map their syntax onto operators](../../formalism/language-mapping.md)
+for the patterns to follow.
 
 ## 3. Schema inference across scopes
 
-When building a plan, a language receives an [`IdSet`](../../api/@dortdb/core/default-export/type-aliases/IdSet.md) of identifiers defined in the
-**outer** context. Some of those identifiers may end with the [`Symbol(toInfer)`](../../api/@dortdb/core/default-export/variables/toInfer.md)
-token, meaning they belong to a source whose schema is still being inferred. If
-the language references any such identifiers, it should record them and return
-them alongside the plan, so schema inference can complete across the language
-boundary.
+The builder receives an
+[`IdSet`](../../api/@dortdb/core/default-export/type-aliases/IdSet.md) of
+identifiers defined in the **outer** context. Some may end with the
+[`toInfer`](../../api/@dortdb/core/default-export/variables/toInfer.md) symbol,
+meaning they belong to a source whose schema is still being inferred. If your
+language references any of them, record them and return them alongside the plan,
+so inference can complete across the language boundary.
 
-## Related building blocks
+## 4. Visitors for every pass your operators reach
 
-A language typically also provides a [data adapter](../data-sources-and-adapters.md)
-(how it reads registered values) and a serializer (how internal results become
-plain JavaScript values), and it may ship [functions](./functions-and-aggregates.md),
+If the unified algebra is not enough, define **new plan operators**. Every pass
+over the plan must then know how to handle them: dependency analysis, renaming,
+equality, variable mapping, execution. The full list, what each pass does, and
+which ones you can inherit is in [Plan Visitors](./plan-visitors.md).
+
+## 5. A data adapter and a serializer
+
+The [data adapter](./data-adapters.md) decides how the language reads registered
+values; the serializer converts the executor's internal representation back into
+plain JavaScript values before results are returned.
+
+## 6. Optional: the rest of the extension points
+
+A language package commonly also ships
+[functions and aggregates](./functions-and-aggregates.md),
 [index types](./custom-indices.md), and [optimizer rules](./optimizer-rules.md)
-for its operators.
+for its own operators.

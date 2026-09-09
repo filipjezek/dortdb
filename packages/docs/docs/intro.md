@@ -1,7 +1,8 @@
 ---
 sidebar_position: 0
 title: Introduction
-description: A modular, multi-language query engine for in-memory JavaScript data.
+description:
+  A modular, multi-language query engine for in-memory JavaScript data.
 ---
 
 # Introduction
@@ -25,112 +26,56 @@ Three languages are provided out of the box, one for each major data model:
 | [`@dortdb/lang-cypher`](./lang-cypher/overview.md) | Cypher   | property graphs                     |
 | [`@dortdb/lang-xquery`](./lang-xquery/overview.md) | XQuery   | XML, DOM, and tree-shaped data      |
 
-You choose which languages to load, and you can add your own: the three
-provided packages are consumers of the same public extension points that are
-available to you.
+You choose which languages to load, and you can add your own: the three provided
+packages are consumers of the same public extension points that are available to
+you.
 
-## Why DortDB
+## What it looks like
 
-DortDB is built around a few deliberate design principles (covered in depth in
-[Design Principles](./core/design-principles.md)):
-
-- **Language neutrality.** No language is privileged. Any language can be the
-  outer language, and any language can be nested inside another.
-- **Schema agnosticism.** Sources are plain in-memory values. There is no schema
-  to declare and no import step; registering a source is an $O(1)$ operation.
-- **A shared algebra as the compilation target.** Every language lowers to one
-  operator algebra, so cross-language queries are optimized and executed as a
-  single plan rather than as opaque nested calls.
-- **Modularity.** The core, each language, and each extension is a separate
-  package, so you bundle only what you use.
-
-## Installation
-
-Install the core plus whichever language packages you need:
-
-```bash npm2yarn
-npm install @dortdb/core @dortdb/lang-sql
-# add more languages when you need them
-npm install @dortdb/lang-cypher @dortdb/lang-xquery graphology
-```
-
-[`Graphology`](https://npmx.dev/package/graphology) is a peer dependency only of the Cypher package (it backs the
-default graph adapter). See [Installation](./getting-started/installation.md) for
-details.
-
-## First query
-
-The smallest useful setup is SQL over an array of objects:
+Register a value under a name, then query it:
 
 ```ts
-import { DortDB } from '@dortdb/core';
-import { defaultRules } from '@dortdb/core/optimizer';
-import { SQL } from '@dortdb/lang-sql';
-
-const db = new DortDB({
-  mainLang: SQL(),
-  optimizer: { rules: defaultRules },
-});
-
-const addresses = [
-  { customerId: 1, city: 'Istanbul', country: 'Turkey' },
-  { customerId: 2, city: 'Ankara', country: 'Turkey' },
-  { customerId: 3, city: 'Prague', country: 'Czech Republic' },
-  { customerId: 4, city: 'Ankara', country: 'Turkey' },
-];
-
-// registering a source just pairs data with a name: no copying, no import
-db.registerSource(['addresses'], addresses);
+db.registerSource(['people'], people);
 
 const result = db.query(`
-  SELECT city, count(*) AS customers
-  FROM addresses
+  SELECT city, count(*) AS residents
+  FROM people
   GROUP BY city
-  ORDER BY customers DESC
+  ORDER BY residents DESC
 `);
-
-result.schema; // ['city', 'customers']
-result.data;
-// [
-//   { city: 'Ankara', customers: 2 },
-//   { city: 'Istanbul', customers: 1 },
-//   { city: 'Prague', customers: 1 },
-// ]
 ```
 
-[`db.query()`](./api/@dortdb/core/default-export/classes/DortDB#query)
-materializes the results into an array. When you want streaming results or
-control over the intermediate plan, use [`parse`](./api/@dortdb/core/default-export/classes/DortDB#parse),
-[`buildPlan`](./api/@dortdb/core/default-export/classes/DortDB#buildplan), and
-[`executePlan`](./api/@dortdb/core/default-export/classes/DortDB#executeplan)
-instead. See [Running Queries](./getting-started/running-queries.md).
+Registering is $O(1)$. Nothing is copied, converted, or imported, and there is
+no schema to declare. [Your First Query](./getting-started/first-query.md) walks
+through this from an empty file.
 
-## Mixing languages
-
-The distinctive feature of DortDB is not just supporting several languages, but
-**embedding one inside another**. A query switches languages with a `LANG`
-block, and the inner query can still reference values from the surrounding
-scope:
+Several languages is the easy part. The distinctive one is **embedding one
+inside another**. A `LANG` block switches languages mid-query, and the inner
+query can still see the surrounding scope:
 
 ```ts
-const db = new DortDB({
-  mainLang: SQL(),
-  additionalLangs: [XQuery()],
-  optimizer: { rules: defaultRules },
-});
-
 db.query(`
-  SELECT name, age
+  SELECT users.name AS name, users.age AS age
   FROM users
-  WHERE age > 30 AND (
+  WHERE users.age > 30 AND (
     LANG xquery
     fn:count($invoices/customer[. = $users:name])
   ) > 5
 `);
 ```
 
-See [Cross-language Queries](./guides/cross-language-queries.md) for the syntax,
-scope rules, and patterns.
+Both halves become one plan, optimized together, so the optimizer can push a
+filter from the outer query into the nested one. See
+[Mixing Languages](./getting-started/mixing-languages.md) for a runnable
+version.
+
+## Why DortDB
+
+DortDB is language-neutral, schema-agnostic, and modular by design: no language
+is privileged, sources are plain in-memory values, and the core, each language,
+and each extension ship as separate packages so a browser bundle carries only
+what it uses. [Design Principles](./core/design-principles.md) explains what
+each of those choices buys and what it costs.
 
 ## Scope and status
 
@@ -142,15 +87,16 @@ per language and summarized in [Limitations](./core/limitations.md).
 
 ## Where to next
 
-1. [Getting Started](./getting-started/installation.md): install, configure,
-   and run your first queries.
-2. Language reference: [SQL](./lang-sql/overview.md),
+1. [Getting Started](./getting-started/installation.md): install, run your first
+   query, then query two languages at once.
+2. Languages: [SQL](./lang-sql/overview.md),
    [Cypher](./lang-cypher/overview.md), [XQuery](./lang-xquery/overview.md).
-3. [Cross-language Queries](./guides/cross-language-queries.md),
+3. Guides: [Running Queries](./guides/running-queries.md),
+   [Cross-language Queries](./guides/cross-language-queries.md),
    [Data Sources & Adapters](./guides/data-sources-and-adapters.md), and
    [Indexing & Performance](./guides/indexing-and-performance.md).
-4. [Core Concepts](./core/architecture.md) and the [Formalism](./formalism/overview.md)
-   behind the engine.
+4. [Architecture](./core/architecture.md) and the
+   [Formalism](./formalism/overview.md) behind the engine.
 5. [Extending DortDB](./guides/extending/overview.md): add languages, functions,
-   indices, and optimizer rules.
+   adapters, indices, and optimizer rules.
 6. [API Reference](./api/index.md) for exact, generated type signatures.

@@ -2,7 +2,7 @@
   "singleQuote": true,
   "overrides": [
     {
-      "files": "packages/docs/docs/**/*.md",
+      "files": "*.md",
       "options": {
         "parser": "mdx",
         "proseWrap": "always"

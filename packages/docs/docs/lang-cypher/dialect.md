@@ -1,7 +1,8 @@
 ---
 sidebar_position: 2
 title: Cypher Dialect & Restrictions
-description: The openCypher-based dialect, read-only semantics, and library coverage.
+description:
+  The openCypher-based dialect, read-only semantics, and library coverage.
 ---
 
 # Cypher Dialect & Restrictions
@@ -12,10 +13,13 @@ grammar, but, in keeping with DortDB's data-selection focus, only the read
 subset is executed.
 
 :::note[Attribution]
+
 This language is derived from the openCypher grammar and is not approved by the
-openCypher Implementers Group; it is best described as _implementation extensions
-to Cypher_ rather than as "Cypher" or "openCypher". Cypher® is a registered
+openCypher Implementers Group, so its formal description is _implementation
+extensions to Cypher_, not "Cypher" or "openCypher". These docs and the package
+name use "Cypher" as shorthand for readability. Cypher® is a registered
 trademark of Neo4j, Inc.
+
 :::
 
 ## Supported
@@ -26,10 +30,10 @@ trademark of Neo4j, Inc.
 - Post-match processing: `WHERE`, `RETURN`, `ORDER BY`, `SKIP`, `LIMIT`,
   aggregation, and so on.
 
-## No data modification
+## Not implemented, and not planned
 
-DortDB does not create or mutate data, so the data-writing clauses are rejected
-at planning time even though they parse:
+DortDB is [read-only](../core/limitations.md#read-only), so the data-writing
+clauses are rejected at planning time even though they parse:
 
 - `CREATE`, `MERGE`
 - `SET`, `REMOVE`
@@ -37,28 +41,21 @@ at planning time even though they parse:
 
 Running one of these produces an _only read operations are supported_ error.
 
+Static typing and schema validation are likewise omitted by design, across all
+DortDB languages.
+
 ## Standard library
 
 Only a subset of the standard Cypher functions and operators is currently
-implemented. When a function you need is missing, provide it yourself as a
-[user-defined function or extension](../guides/extending/functions-and-aggregates.md);
-this is the intended way to fill gaps in library coverage.
+implemented. When a function you need is missing, supply it as an
+[extension](../guides/extending/functions-and-aggregates.md); this is the
+intended way to fill gaps in library coverage.
 
-Custom functions for Cypher can receive a reference to the whole queried graph and
-its data adapter. For example, this is how the [`startNode`](../api/@dortdb/lang-cypher/default-export/variables/startNode.md)
-function is implemented:
-
-```ts
-/** Returns the source node of an edge, or `null` when the edge is `null`. */
-export const startNode: CypherFn = {
-  name: 'startNode',
-  addAdapterCtx: true,
-  pure: true,
-  impl: shortcutNulls((ctx: AdapterCtxArg, e) =>
-    ctx.adapter.getEdgeNode(ctx.graph, e, 'source'),
-  ),
-};
-```
+Cypher functions may additionally set
+[`addAdapterCtx: true`](../api/@dortdb/lang-cypher/default-export/interfaces/CypherFn.md#addadapterctx),
+which passes them the queried graph and its data adapter. This is the mechanism
+behind graph-aware built-ins such as
+[`startNode`](../api/@dortdb/lang-cypher/default-export/variables/startNode.md).
 
 ## Selecting the graph
 

@@ -14,7 +14,10 @@ const GITHUB_URL = 'https://github.com/filipjezek/dortdb';
 // The flagship mixed-language query, split at its LANG boundaries so each slice
 // is highlighted in its own language by MulticodeBlock.
 const mixedLangSegments = [
-  { lang: 'sql', code: 'SELECT name, age\nFROM users\nWHERE age > 30 AND (\n  LANG xquery' },
+  {
+    lang: 'sql',
+    code: 'SELECT name, age\nFROM users\nWHERE age > 30 AND (\n  LANG xquery',
+  },
   { lang: 'xquery', code: '  fn:count($invoices/customer[. = $users:name])' },
   { lang: 'sql', code: ') > 5' },
 ];
@@ -40,22 +43,13 @@ function HomepageHeader(): ReactNode {
           step.
         </p>
         <div className={styles.buttons}>
-          <Link
-            className="button button--primary button--lg"
-            to="/docs/intro"
-          >
+          <Link className="button button--primary button--lg" to="/docs/intro">
             Get Started
           </Link>
-          <Link
-            className="button button--secondary button--lg"
-            to={DEMO_URL}
-          >
+          <Link className="button button--secondary button--lg" to={DEMO_URL}>
             Live Demo
           </Link>
-          <Link
-            className="button button--secondary button--lg"
-            to={GITHUB_URL}
-          >
+          <Link className="button button--secondary button--lg" to={GITHUB_URL}>
             GitHub
           </Link>
         </div>
@@ -73,10 +67,9 @@ function HomepageExample(): ReactNode {
         <p className={styles.exampleLede}>
           Every language lowers to the same algebra, so a <code>LANG</code>{' '}
           block is not an opaque call to another engine. It becomes part of one
-          plan the optimizer reasons about as a whole, letting you express each
-          part of a cross-model query in the language that fits it best. Here
-          SQL filters users by a count computed with XQuery over an XML
-          document.
+          plan the optimizer reasons about as a whole. Write each part of a
+          cross-model query in the language that fits it best. Here SQL filters
+          users by a count computed with XQuery over an XML document.
         </p>
         <MulticodeBlock segments={mixedLangSegments} />
         <p className={styles.exampleFooter}>

@@ -1,62 +1,122 @@
 ---
-sidebar_position: 3
+sidebar_position: 4
 title: Custom Index Types
 description: Implement a secondary index or a hash-join index.
 ---
 
 # Custom Index Types
 
-A secondary index is a class the optimizer can use to speed up lookups and joins.
-You pass an index class to [`createIndex`](../../api/@dortdb/core/default-export/classes/DortDB.md#createindex),
-and DortDB optimizes accordingly. Implementing your own means satisfying the
-[`Index`](../../api/@dortdb/core/default-export/interfaces/Index.md) interface.
+An index type is a class the optimizer can use to turn a scan into a lookup. You
+pass the class to
+[`createIndex`](../../api/@dortdb/core/default-export/classes/DortDB.md#createindex),
+and the optimizer applies it wherever it fits.
 
-## The `Index` interface
+## What an index has to answer
 
-An index implements three methods:
+An [`Index`](../../api/@dortdb/core/default-export/interfaces/Index.md)
+implementation answers three questions:
 
-- **[`match(expressions)`](../../api/@dortdb/core/default-export/interfaces/Index.md#match)**: given the expressions appearing in a query (e.g. the
-  operands of an equality check), decide which ones this index can serve. Return
-  the ordered positions it matches, or `null` if it cannot help.
-- **[`createAccessor(expressions)`](../../api/@dortdb/core/default-export/interfaces/Index.md#createaccessor)**: for expressions that matched, return a
-  [`Calculation`](../../api/@dortdb/core/plan/classes/Calculation.md) that looks up the matching items for given values of those
-  expressions.
-- **[`reindex(values)`](../../api/@dortdb/core/default-export/interfaces/Index.md#reindex)**: given the source items and the evaluated index-expression
-  keys, (re)fill the index's data structure.
+- **[`match(expressions)`](../../api/@dortdb/core/default-export/interfaces/Index.md#match)**
+  takes the expressions appearing in a query and returns the ordered positions
+  of the ones this index can serve, or `null` to decline. This is where you
+  reject predicates you cannot answer:
+  [`MapIndex`](../../api/@dortdb/core/default-export/classes/MapIndex.md), for
+  instance, matches equality and nothing else.
+- **[`createAccessor(expressions)`](../../api/@dortdb/core/default-export/interfaces/Index.md#createaccessor)**
+  takes the expressions that matched and returns a
+  [`Calculation`](../../api/@dortdb/core/plan/classes/Calculation.md) that looks
+  up the matching items.
+- **[`reindex(values)`](../../api/@dortdb/core/default-export/interfaces/Index.md#reindex)**
+  takes the source items together with their evaluated index-expression keys and
+  (re)fills your data structure.
+
+The API reference has the exact signatures. An index does not have to store
+anything: the Cypher
+[`ConnectionIndex`](../../api/@dortdb/lang-cypher/default-export/classes/ConnectionIndex.md)
+keeps no data structure of its own. It recognizes join conditions between nodes
+and relationships and resolves the connected elements through the graph adapter.
+
+## Start from `MapIndex`
+
+Most of the work in an index is the plan-side plumbing that
+[`match`](../../api/@dortdb/core/default-export/interfaces/Index.md#match) and
+[`createAccessor`](../../api/@dortdb/core/default-export/interfaces/Index.md#createAccessor)
+do. If your index is a variation on hash lookup, subclass
+[`MapIndex`](../../api/@dortdb/core/default-export/classes/MapIndex.md) and
+override how keys are formed rather than reimplementing the interface.
+
+[`MapIndex`](../../api/@dortdb/core/default-export/classes/MapIndex.md) funnels
+every index key through a
+[`normalizeKey`](../../api/@dortdb/core/default-export/classes/MapIndex.md#normalizekey)
+hook, on both the write and the read path, so a case-insensitive index is a
+two-line override:
 
 ```ts
-interface Index {
-  expressions: Calculation[];
-  reindex(values: Iterable<{ value: unknown; keys: unknown[] }>): void;
-  match(expressions: IndexMatchInput[], renameMap?: RenameMap): number[] | null;
-  createAccessor(expressions: IndexMatchInput[]): Calculation;
+import { DortDB, MapIndex } from '@dortdb/core';
+import { defaultRules } from '@dortdb/core/optimizer';
+import { SQL } from '@dortdb/lang-sql';
+
+class CaseInsensitiveIndex extends MapIndex {
+  protected override normalizeKey(value: unknown): unknown {
+    const key = super.normalizeKey(value);
+    return typeof key === 'string' ? key.toLowerCase() : key;
+  }
 }
+
+const db = new DortDB({
+  mainLang: SQL(),
+  optimizer: { rules: defaultRules },
+});
+
+db.registerSource(
+  ['users'],
+  [
+    { id: 1, name: 'Alice' },
+    { id: 2, name: 'BOB' },
+    { id: 3, name: 'carol' },
+  ],
+);
+
+db.createIndex(['users'], ['name'], CaseInsensitiveIndex);
+
+db.query("SELECT users.id AS id FROM users WHERE users.name = 'bob'");
+// data: [{ id: 2 }], matched through the index despite the case difference
 ```
 
-An index does not have to store anything. The [`ConnectionIndex`](../../api/@dortdb/lang-cypher/default-export/classes/ConnectionIndex.md),
-for example, keeps no data structure of its own; it recognizes join conditions
-between nodes and relationships and resolves the connected elements through the
-graph data adapter.
+Because
+[`normalizeKey`](../../api/@dortdb/core/default-export/classes/MapIndex.md#normalizekey)
+runs in
+[`reindex`](../../api/@dortdb/core/default-export/interfaces/Index.md#reindex)
+as well as in the accessor, both sides of the comparison are lowered and the
+lookup is still a single hash probe.
 
-## Hash-join indices
+## Accelerating joins too
 
-To let an index accelerate joins of non-indexed data (not just point lookups), implement the
-[`HashJoinIndex`](../../api/@dortdb/core/default-export/interfaces/HashJoinIndex.md) extensions and register the class in
-`executor.hashJoinIndices`:
+An index can also speed up joins over streams that are not themselves indexed.
+Implement the
+[`HashJoinIndex`](../../api/@dortdb/core/default-export/interfaces/HashJoinIndex.md)
+additions:
 
-- a static **[`canIndex(expressions)`](../../api/@dortdb/core/default-export/interfaces/HashJoinIndexStatic.md#canindex)**
-  method, analogous to [`match`](../../api/@dortdb/core/default-export/interfaces/Index.md#match), that decides
-  whether the index applies to a join's expressions; and
-- an **[`allValues()`](../../api/@dortdb/core/default-export/interfaces/HashJoinIndex.md#allvalues)** method that iterates every stored value (needed to
-  evaluate full outer joins).
+- a **static**
+  [`canIndex(expressions)`](../../api/@dortdb/core/default-export/interfaces/HashJoinIndexStatic.md#canindex),
+  the join-side analogue of
+  [`match`](../../api/@dortdb/core/default-export/interfaces/Index.md#match),
+  deciding whether the index applies to a join's expressions; and
+- [`allValues()`](../../api/@dortdb/core/default-export/interfaces/HashJoinIndex.md#allvalues),
+  which iterates every stored value. Full outer joins need it to emit
+  non-matching rows.
+
+Then register the class with the executor:
 
 ```ts
 new DortDB({
   mainLang: SQL(),
   optimizer: { rules: defaultRules },
-  executor: { hashJoinIndices: [MapIndex, MyIndex] },
+  executor: { hashJoinIndices: [MapIndex, CaseInsensitiveIndex] },
 });
 ```
 
-The built-in [`MapIndex`](../../api/@dortdb/core/default-export/classes/MapIndex.md) is the reference implementation of both roles: a hash
-index usable for equality lookups and for equality-based hash joins.
+[`MapIndex`](../../api/@dortdb/core/default-export/classes/MapIndex.md)
+implements both roles, so the subclass above inherits its hash-join behavior
+along with everything else. It is the reference implementation to read when you
+do need to write an index from scratch.

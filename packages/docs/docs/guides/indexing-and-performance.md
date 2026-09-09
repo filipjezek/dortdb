@@ -1,19 +1,20 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Indexing & Performance
-description: Speed up queries with secondary indices, hash joins, and optimizer tuning.
+description:
+  Speed up queries with secondary indices, hash joins, and optimizer tuning.
 ---
 
 # Indexing & Performance
 
-DortDB executes queries with a lazy, synchronous, single-threaded iterator model
-and a **rule-based** optimizer (there are no table statistics, so there is no
-cost-based planning). The two levers you have for performance are **secondary
-indices** and **optimizer configuration**.
+DortDB has a **rule-based** optimizer and no table statistics, so it will not
+reorder your joins for you. The two levers you have are **secondary indices**
+and **optimizer configuration**.
 
-## Secondary indices
+## Add a secondary index
 
-[`createIndex`](../api/@dortdb/core/default-export/classes/DortDB.md#createindex) builds an index over one or more expressions of a source:
+[`createIndex`](../api/@dortdb/core/default-export/classes/DortDB.md#createindex)
+builds an index over one or more expressions of a source:
 
 ```ts
 import { DortDB, MapIndex } from '@dortdb/core';
@@ -27,13 +28,14 @@ db.createIndex(['users'], ['age'], MapIndex);
 db.createIndex(['users'], ['name[0] + age'], MapIndex);
 ```
 
-The optimizer uses matching indices automatically. For example, an index on
-`age` can turn `WHERE age = 35` into an index lookup. Each index class decides
-which expressions it can support, so a given index only applies where it makes
-sense (e.g. [`MapIndex`](../api/@dortdb/core/default-export/classes/MapIndex.md) for equality).
+The optimizer picks up matching indices automatically: an index on `age` turns
+`WHERE age = 35` into an index lookup. Each index class decides which
+expressions it can serve, so
+[`MapIndex`](../api/@dortdb/core/default-export/classes/MapIndex.md) applies to
+equality but not, say, to range comparisons.
 
 Indexed expressions are parsed with the default language. For **item sources**
-(such as graph nodes), tell DortDB which identifier stands for the item:
+such as graph nodes, name the identifier that stands for the item:
 
 ```ts
 db.createIndex(['social', 'nodes'], ['x.id'], MapIndex, {
@@ -42,11 +44,13 @@ db.createIndex(['social', 'nodes'], ['x.id'], MapIndex, {
 });
 ```
 
-### Graph traversal: `ConnectionIndex`
+### Speed up graph traversal
 
-[`@dortdb/lang-cypher`](../api/@dortdb/lang-cypher/index.md) ships a specialized [`ConnectionIndex`](../api/@dortdb/lang-cypher/default-export/classes/ConnectionIndex.md)
-that stores no data of its own; it detects join conditions between nodes and relationships and resolves connected
-edges/nodes through the graph adapter, which accelerates traversal:
+[`@dortdb/lang-cypher`](../api/@dortdb/lang-cypher/index.md) ships a specialized
+[`ConnectionIndex`](../api/@dortdb/lang-cypher/default-export/classes/ConnectionIndex.md)
+that stores no data of its own. It detects join conditions between nodes and
+relationships and resolves the connected edges and nodes through the graph
+adapter:
 
 ```ts
 import { ConnectionIndex } from '@dortdb/lang-cypher';
@@ -54,11 +58,11 @@ import { ConnectionIndex } from '@dortdb/lang-cypher';
 db.createIndex(['social', 'nodes'], [], ConnectionIndex);
 ```
 
-## Hash joins
+## Enable hash joins
 
-An index class can also accelerate joins over non-indexed streams. For example,
-[`MapIndex`](../api/@dortdb/core/default-export/classes/MapIndex.md) can speed up
-equality joins. Make index classes available to the executor via `hashJoinIndices`:
+An index class can also accelerate joins over streams that are not themselves
+indexed. Make the classes available to the executor via
+[`hashJoinIndices`](../api/@dortdb/core/default-export/interfaces/DortDBConfig.md#hashjoinindices):
 
 ```ts
 const db = new DortDB({
@@ -68,12 +72,16 @@ const db = new DortDB({
 });
 ```
 
-When no suitable index is available, joins fall back to a nested-loop join.
+[`MapIndex`](../api/@dortdb/core/default-export/classes/MapIndex.md) covers
+equality joins. When no suitable index is available, joins fall back to a
+nested-loop join.
 
-## Optimizer configuration
+## Configure the optimizer
 
-The optimizer applies an **ordered** list of rewrite rules. For tree-shaking, it
-starts empty; [`defaultRules`](../api/@dortdb/core/optimizer/variables/defaultRules.md) is the recommended, pre-ordered set:
+The optimizer applies an **ordered** list of rewrite rules. For tree-shaking it
+starts empty, so pass
+[`defaultRules`](../api/@dortdb/core/optimizer/variables/defaultRules.md) to get
+the recommended, pre-ordered set:
 
 ```ts
 import { defaultRules } from '@dortdb/core/optimizer';
@@ -81,15 +89,8 @@ import { defaultRules } from '@dortdb/core/optimizer';
 new DortDB({ mainLang: SQL(), optimizer: { rules: defaultRules } });
 ```
 
-The default rules, in order, are: **Unnest Subqueries**, **Merge To/From Items**,
-**Pushdown Selections**, **ProjectionConcat → Join**, **Products → Joins**,
-**Join Indices**, **Index Scans**, and **Merge Projections**. See
-[Optimization](../formalism/optimization.md) for what each one does, with
-before/after plans.
-
-Because the order matters and rules are independent, you can reorder them, use a
-subset, or disable optimization entirely. You can also change the rules at
-runtime:
+Because order matters and the rules are independent, you can reorder them, use a
+subset, or drop optimization entirely, and change your mind at runtime:
 
 ```ts
 import { UnnestSubqueries } from '@dortdb/core/optimizer';
@@ -97,21 +98,23 @@ import { UnnestSubqueries } from '@dortdb/core/optimizer';
 db.optimizer.reconfigure({ rules: [UnnestSubqueries] });
 ```
 
+What each rule does, in default order and with before/after plans, is in
+[Optimization](../formalism/optimization.md#the-rules-in-default-order). To add
+a rule of your own, see [Optimizer Rules](./extending/optimizer-rules.md).
+
 :::tip[Experiment in the Showcase]
-The [Showcase demo](https://filipjezek.github.io/dortdb/showcase/) lets you toggle and
-reorder individual optimizer rules and watch how the logical plan changes, a
-quick way to build intuition for what each rule does.
+
+The [Showcase demo](https://filipjezek.github.io/dortdb/showcase/) lets you
+toggle and reorder individual rules and watch the logical plan change. A quick
+way to build intuition for what each one does.
+
 :::
 
-You can also author your own rules for custom operators; see
-[Optimizer Rules](../guides/extending/optimizer-rules.md).
+## When queries are still slow
 
-## Performance characteristics
-
-DortDB trades peak throughput for flexibility and small bundle size:
-
-- Execution is **interpreted, synchronous, and single-threaded**. It is generally
-  competitive on relational/aggregation workloads and slower on deep tree
-  traversal.
-- Some query shapes are known to be slow, due to the lack of cost-based planning. For example, a query with many
-  joins and no indices may be slow because the optimizer cannot reorder them.
+Execution is interpreted, synchronous and single-threaded, which is generally
+competitive on relational and aggregation workloads and slower on deep tree
+traversal. The shape that hurts most is **many joins with no indices**, because
+without statistics the optimizer cannot reorder them: write the joins in a
+sensible order yourself, and index the attributes you filter and join on. See
+[Limitations](../core/limitations.md) for why these constraints exist.

@@ -1,7 +1,7 @@
 /**
- * Entry point for the `@dortdb/datetime` extension. Registers date/time
- * support and exports the `Interval` type along with date/time functions such
- * as `now`, `datetime`, `interval`, `dateAdd`, `dateSub`, and `extract`.
+ * Entry point for the `@dortdb/datetime` extension. Exports the `datetime`
+ * extension, the `Interval` type, and the functions it registers: `now`,
+ * `interval`, `date.add`, `date.sub`, and `date.extract`.
  *
  * @packageDocumentation
  */

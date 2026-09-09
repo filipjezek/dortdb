@@ -1,16 +1,19 @@
 # @dortdb/core
 
-The language-neutral engine at the heart of
+`@dortdb/core` is the language-neutral engine of
 [DortDB](https://github.com/filipjezek/dortdb), a modular framework for querying
-JavaScript data that already lives in your application's memory.
+JavaScript data that already sits in your application's memory.
 
-`@dortdb/core` owns the whole query lifecycle (source registration, planning,
-optimization, and execution) together with every extension point, but it ships
-no query language of its own. You pair it with one or more language packages:
+The core package registers sources, builds plans, optimizes them, executes them,
+and defines every extension point. It ships no query language, so pair it with
+one or more language packages:
 
-- [`@dortdb/lang-sql`](https://www.npmjs.com/package/@dortdb/lang-sql): SQL over arrays of objects
-- [`@dortdb/lang-cypher`](https://www.npmjs.com/package/@dortdb/lang-cypher): Cypher-based queries over property graphs
-- [`@dortdb/lang-xquery`](https://www.npmjs.com/package/@dortdb/lang-xquery): XQuery over XML, DOM, and tree-shaped data
+- [`@dortdb/lang-sql`](https://www.npmjs.com/package/@dortdb/lang-sql): SQL over
+  arrays of objects
+- [`@dortdb/lang-cypher`](https://www.npmjs.com/package/@dortdb/lang-cypher):
+  Cypher over property graphs
+- [`@dortdb/lang-xquery`](https://www.npmjs.com/package/@dortdb/lang-xquery):
+  XQuery over XML, DOM, and other tree-shaped data
 
 ## Installation
 
@@ -18,8 +21,8 @@ no query language of its own. You pair it with one or more language packages:
 npm install @dortdb/core @dortdb/lang-sql
 ```
 
-Each language declares `@dortdb/core` as a peer dependency, so a single core
-instance is shared across all of them.
+Every language package declares `@dortdb/core` as a peer dependency, so all of
+them share a single core instance.
 
 ## Usage
 
@@ -39,7 +42,7 @@ const users = [
   { name: 'Charlie', age: 35 },
 ];
 
-// registering a source just pairs data with a name: no copying, no import
+// registerSource only binds the array to a name. It copies nothing.
 db.registerSource(['users'], users);
 
 const result = db.query(`
@@ -51,26 +54,47 @@ const result = db.query(`
 // result.data   -> [{ name: 'Charlie', age: 35 }]
 ```
 
-## What's in the box
+## What the package contains
 
-- The [`DortDB`](https://filipjezek.github.io/dortdb/docs/getting-started/first-query) engine class, plus `parse` / `buildPlan` / `executePlan` for step-by-step control.
-- A rule-based optimizer and the pre-ordered [`defaultRules`](https://filipjezek.github.io/dortdb/docs/formalism/optimization) set.
-- Index abstractions (`MapIndex`, hash joins) for [faster lookups and joins](https://filipjezek.github.io/dortdb/docs/guides/indexing-and-performance).
-- Extension points for languages, functions, aggregates, operators, castables, data adapters, index types, and optimizer rules.
+- The
+  [`DortDB`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/classes/DortDB)
+  class.
+  [`query`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/classes/DortDB#query)
+  runs a query end to end.
+  [`parse`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/classes/DortDB#parse),
+  [`buildPlan`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/classes/DortDB#buildplan),
+  and
+  [`executePlan`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/classes/DortDB#executeplan)
+  split the same work into steps, so you can
+  [stream results](https://filipjezek.github.io/dortdb/docs/guides/running-queries)
+  or
+  [inspect and rewrite the plan](https://filipjezek.github.io/dortdb/docs/guides/inspecting-plans).
+- A rule-based
+  [optimizer](https://filipjezek.github.io/dortdb/docs/formalism/optimization)
+  and
+  [`defaultRules`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/optimizer/variables/defaultRules),
+  a pre-ordered rule set.
+- Index abstractions such as
+  [`MapIndex`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/classes/MapIndex)
+  and hash joins, for
+  [faster lookups and joins](https://filipjezek.github.io/dortdb/docs/guides/indexing-and-performance).
+- Extension points for languages, functions, aggregates, operators, castables,
+  data adapters, index types, and optimizer rules.
 
-Because the core and each language are separate packages, a browser bundle
-includes only the languages and extensions you actually import.
+The core and each language ship as separate packages, so a browser bundle holds
+only the languages and extensions you import.
 
 ## Documentation
 
-Full documentation lives at
-**[filipjezek.github.io/dortdb](https://filipjezek.github.io/dortdb)**, including
-the [architecture](https://filipjezek.github.io/dortdb/docs/core/architecture),
-the [unified algebra](https://filipjezek.github.io/dortdb/docs/formalism/overview)
-every language compiles to, and the
+The full documentation lives at
+**[filipjezek.github.io/dortdb](https://filipjezek.github.io/dortdb)**. It
+covers the
+[architecture](https://filipjezek.github.io/dortdb/docs/core/architecture), the
+[unified algebra](https://filipjezek.github.io/dortdb/docs/formalism/overview)
+that every language compiles to, and the
 [extension model](https://filipjezek.github.io/dortdb/docs/guides/extending/overview).
-A generated [API reference](https://filipjezek.github.io/dortdb/docs/api) covers
+The generated [API reference](https://filipjezek.github.io/dortdb/docs/api) has
 the exact type signatures.
 
-Try the [live demo](https://filipjezek.github.io/dortdb/showcase/) to build queries and
-watch their plans.
+The [live demo](https://filipjezek.github.io/dortdb/showcase/) builds queries in
+the browser and shows the plan for each one.

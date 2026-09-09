@@ -6,13 +6,18 @@ description: Construct a DortDB engine, register a source, and run a query.
 
 # Your First Query
 
-This page walks through the three steps every DortDB program follows: construct
-the engine, register your data, and query it.
+In this lesson you will build a working DortDB engine and run a SQL query over a
+plain JavaScript array. It takes three steps, and at the end you will have a
+result you can print.
+
+You need [`@dortdb/core` and `@dortdb/lang-sql` installed](./installation.md).
 
 ## 1. Construct the engine
 
-You create a [`DortDB`](../api/@dortdb/core/default-export/classes/DortDB.md) instance with a configuration object. Two fields are
-required: a **main language** and an **optimizer** configuration.
+Create a new file and start with the engine. A
+[`DortDB`](../api/@dortdb/core/default-export/classes/DortDB.md) instance takes
+a configuration object with two required fields: the language to parse queries
+with, and the optimizer rules to apply.
 
 ```ts
 import { DortDB } from '@dortdb/core';
@@ -25,92 +30,71 @@ const db = new DortDB({
 });
 ```
 
-- **`mainLang`** is the default language used to parse queries. Each provided
-  language is a factory function ([`SQL()`](../api/@dortdb/lang-sql/default-export/functions/SQL.md),
-  [`Cypher()`](../api/@dortdb/lang-cypher/default-export/functions/Cypher.md),
-  [`XQuery()`](../api/@dortdb/lang-xquery/default-export/functions/XQuery.md))
-  that returns a language descriptor. At least one language is required.
-- **`optimizer.rules`** is the ordered list of rewrite rules the optimizer
-  applies. For tree-shaking reasons the optimizer starts with **no** rules; pass
-  the exported [`defaultRules`](../api/@dortdb/core/optimizer/variables/defaultRules.md)
-  array to get the recommended, pre-ordered set.
-
-To load more languages, add them to `additionalLangs`:
-
-```ts
-import { Cypher } from '@dortdb/lang-cypher';
-import { XQuery } from '@dortdb/lang-xquery';
-
-const db = new DortDB({
-  mainLang: SQL(),
-  additionalLangs: [Cypher({ defaultGraph: 'social' }), XQuery()],
-  optimizer: { rules: defaultRules },
-});
-```
+[`SQL()`](../api/@dortdb/lang-sql/default-export/functions/SQL.md) is a factory
+that returns a language descriptor, and
+[`defaultRules`](../api/@dortdb/core/optimizer/variables/defaultRules.md) is the
+recommended, pre-ordered set of optimizer rules. You now have an engine, but it
+has no data.
 
 ## 2. Register your data
 
-[`registerSource`](../api/@dortdb/core/default-export/classes/DortDB.md#registersource) pairs an in-memory value with a name. It does not copy or
-transform the data; it is a constant-time operation.
+Add an array of objects and hand it to
+[`registerSource`](../api/@dortdb/core/default-export/classes/DortDB.md#registersource),
+which pairs the value with a name:
 
 ```ts
-const addresses = [
-  { customerId: 1, city: 'Istanbul', country: 'Turkey' },
-  { customerId: 2, city: 'Ankara', country: 'Turkey' },
-  { customerId: 3, city: 'Prague', country: 'Czech Republic' },
-  { customerId: 4, city: 'Ankara', country: 'Turkey' },
+const people = [
+  { id: 1, name: 'Alice', city: 'Prague' },
+  { id: 2, name: 'Bob', city: 'Ankara' },
+  { id: 3, name: 'Carol', city: 'Prague' },
+  { id: 4, name: 'Dan', city: 'Prague' },
 ];
 
-db.registerSource(['addresses'], addresses);
+db.registerSource(['people'], people);
 ```
 
-The name is an **array of parts**, so sources can be namespaced, e.g.
-`db.registerSource(['crm', 'addresses'], addresses)`. How a language interprets
-the registered value is up to its [data adapter](../guides/data-sources-and-adapters.md);
-the SQL default adapter, for example, treats each array element as a row and each
-property as a column.
+Nothing was copied or converted. `people` is still your array; DortDB now just
+knows it can be queried under the name `people`.
 
 ## 3. Query it
 
-[`db.query()`](../api/@dortdb/core/default-export/classes/DortDB.md#query) parses, plans, optimizes, executes, and materializes the results in
-one call:
+[`db.query()`](../api/@dortdb/core/default-export/classes/DortDB.md#query)
+parses, plans, optimizes, executes, and collects the results in one call:
 
 ```ts
 const result = db.query(`
-  SELECT city, count(*) AS customers
-  FROM addresses
+  SELECT city, count(*) AS residents
+  FROM people
   GROUP BY city
-  ORDER BY customers DESC
+  ORDER BY residents DESC
 `);
 
 console.log(result.schema);
-// ['city', 'customers']
-
 console.log(result.data);
-// [
-//   { city: 'Ankara', customers: 2 },
-//   { city: 'Istanbul', customers: 1 },
-//   { city: 'Prague', customers: 1 },
-// ]
 ```
 
-The return value is a [`QueryResult`](../api/@dortdb/core/default-export/interfaces/QueryOptions.md):
+Run the file. You should see:
 
-- **`data`**: an array of result objects. For tuple-producing queries each
-  object maps a result column name to its value.
-- **`schema`**: the ordered list of result column names, when the query
-  produces tuples.
-
-## Choosing a language per query
-
-When you have loaded more than one language, override the language for a single
-query with the `mainLang` option (lower-cased language name):
-
-```ts
-db.query(`MATCH (p:Person) RETURN p.name`, { mainLang: 'cypher' });
+```txt
+[ 'city', 'residents' ]
+[ { city: 'Prague', residents: 3 }, { city: 'Ankara', residents: 1 } ]
 ```
+
+That is the whole cycle: construct, register, query. `result.data` is an array
+of result rows and `result.schema` is the ordered list of column names. See
+[`QueryResult`](../api/@dortdb/core/default-export/interfaces/QueryResult.md).
+
+:::note[Always name your columns]
+
+DortDB sources have no declared schema, so `SELECT *` is not supported and an
+unqualified column name is only unambiguous when a single source is in scope.
+List the columns you want and give them names with `AS`. The full set of
+consequences is in
+[SQL Dialect & Restrictions](../lang-sql/dialect.md#restrictions-from-the-schemaless-model).
+:::
 
 ## Next step
 
-Learn the different ways to run a query, including streaming execution and
-bound parameters, in [Running Queries](./running-queries.md).
+You have queried one array with one language. In
+[Mixing Languages](./mixing-languages.md) you will add a graph and query both in
+a single statement.

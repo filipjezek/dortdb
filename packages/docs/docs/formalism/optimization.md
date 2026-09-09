@@ -22,9 +22,9 @@ the plan and replaces it with an equivalent, cheaper subtree.
 
 :::tip[See it in action]
 
-The [Showcase demo](https://filipjezek.github.io/dortdb/showcase/) lets you toggle and
-reorder individual rules and watch the logical plan change, the quickest way to
-build intuition for what each rule does.
+The [Showcase demo](https://filipjezek.github.io/dortdb/showcase/) lets you
+toggle and reorder individual rules and watch the logical plan change, the
+quickest way to build intuition for what each rule does.
 
 :::
 
@@ -121,7 +121,7 @@ needed to preserve meaning:
 - Past a [`Projection`](./operators.md#projection) only if the predicate does
   not depend on newly computed attributes, and only if the required renaming is
   safe (no variable shadowing); this is exactly what the
-  [attribute rename checker](../core/plan-visitors.md#attributerenamer--attributerenamechecker)
+  [attribute rename checker](../guides/extending/plan-visitors.md#attributerenamer--attributerenamechecker)
   verifies.
 - Into a [`Join`](./operators.md#join),
   [`CartesianProduct`](./operators.md#cartesianproduct), or
@@ -266,7 +266,9 @@ inequalities. Currently the first matching index wins; this selection lives in
 the two replaceable rules above ([Join Indices](#join-indices) and
 [Index Scans](#index-scans)), so it can be swapped for a smarter algorithm.
 
-See an example below of how the two rules work together:
+For how to create and tune indices in practice, see
+[Indexing & Performance](../guides/indexing-and-performance.md). The example
+below shows how the two rules work together on one:
 
 ```ts
 // DortDB programmatic configuration:
@@ -307,9 +309,9 @@ graph queries.
 Two more optimizations happen outside the rule list.
 
 **Constant folding** occurs while
-[`Calculations` are built](../core/plan-visitors.md#calculationbuilder): a
-_pure_ function whose arguments are all constants is evaluated once at plan time
-and replaced by its result, avoiding redundant work at execution time.
+[`Calculations` are built](../guides/extending/plan-visitors.md#calculationbuilder):
+a _pure_ function whose arguments are all constants is evaluated once at plan
+time and replaced by its result, avoiding redundant work at execution time.
 
 Because all languages share one algebra, optimizations that target a single
 language are rare; it is usually better to write a rule that applies

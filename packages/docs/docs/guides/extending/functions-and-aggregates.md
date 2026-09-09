@@ -7,14 +7,16 @@ description: Add functions, operators, aggregates, and casts as extensions.
 # Functions & Aggregates
 
 The most common way to extend DortDB is to add **functions**, **operators**,
-**aggregates**, and **castables**, grouped into an [extension](./overview.md) that
-you register on the engine.
+**aggregates**, and **castables**, grouped into an
+[extension](./overview.md#bundle-it-as-an-extension) that you register on the
+engine.
 
-## Functions
+## Add a function
 
-A function has a unique name and an implementation. Mark it `pure` when it has no
-side effects and returns the same output for the same input (which lets the
-optimizer reason about it):
+A function needs a unique name and an implementation. Mark it
+[`pure`](../../api/@dortdb/core/default-export/interfaces/Fn.md#pure) when it
+has no side effects and returns the same output for the same input, which lets
+the optimizer fold it at plan time:
 
 ```ts
 const myExtension = {
@@ -27,14 +29,19 @@ const db = new DortDB({
   extensions: [myExtension],
 });
 
-db.query('SELECT double(x) AS d FROM t');
+db.query('SELECT double(t.x) AS d FROM t');
 // with t = [{ x: 5 }, { x: 7 }] → [{ d: 10 }, { d: 14 }]
 ```
 
-## Aggregates
+## Add an aggregate
 
-An aggregate is expressed as three parts: `init` to create the starting state,
-`step` to fold in each value, and `result` to extract the final value:
+An aggregate is three functions:
+[`init`](../../api/@dortdb/core/default-export/interfaces/AggregateFn.md#init)
+creates the starting state,
+[`step`](../../api/@dortdb/core/default-export/interfaces/AggregateFn.md#step)
+folds in each value, and
+[`result`](../../api/@dortdb/core/default-export/interfaces/AggregateFn.md#result)
+extracts the final value.
 
 ```ts
 const myExtension = {
@@ -48,38 +55,66 @@ const myExtension = {
   ],
 };
 
-db.query('SELECT product(x) AS p FROM t');
+db.query('SELECT product(t.x) AS p FROM t');
 // with t = [{ x: 5 }, { x: 7 }] → [{ p: 35 }]
 ```
 
-By default aggregates ignore nulls; set `includeNulls: true` to fold them in. An
-optional `stepInverse` can speed up window-style use.
+By default aggregates ignore nulls; set
+[`includeNulls: true`](../../api/@dortdb/core/default-export/interfaces/AggregateFn.md#includenulls)
+to fold them in. An optional
+[`stepInverse`](../../api/@dortdb/core/default-export/interfaces/AggregateFn.md#stepinverse),
+which undoes a
+[`step`](../../api/@dortdb/core/default-export/interfaces/AggregateFn.md#step),
+speeds up window-style use.
 
-## Operators and castables
+## Add an operator or a cast
 
-- **Operators** (`{ name, impl }`) back query operators such as `+` or `like`.
-  Only languages that support user-defined operators (e.g. SQL) will pick them up.
-- **Castables** (`{ name, convert }`) back cast keywords, as in SQL's
-  `CAST(val AS mytype)`.
+An **operator** has the same shape as a function and backs query syntax such as
+`+` or `like`. Only languages that support user-defined operators, SQL among
+them, pick it up:
 
-## Scoping and namespacing
+```ts
+const myExtension = {
+  operators: [{ name: '<->', impl: (a: number, b: number) => Math.abs(a - b) }],
+};
 
-Set `scope` to restrict an extension to specific languages, and `schema` to
-namespace all of its members under a prefix:
+db.query('SELECT t.x <-> 6 AS dist FROM t');
+// with t = [{ x: 5 }, { x: 7 }] → [{ dist: 1 }, { dist: 1 }]
+```
+
+A **castable** backs a cast keyword, as in SQL's `CAST(val AS mytype)`:
+
+```ts
+const myExtension = {
+  castables: [
+    { name: 'celsius', convert: (v: string) => parseFloat(v) - 273.15 },
+  ],
+};
+
+db.query('SELECT CAST(t.kelvin AS celsius) AS c FROM t');
+// with t = [{ kelvin: '373.15' }] → [{ c: 100 }]
+```
+
+## Restrict it to one language, or namespace it
+
+[`scope`](../../api/@dortdb/core/default-export/interfaces/Extension.md#scope)
+limits an extension to specific languages, and
+[`schema`](../../api/@dortdb/core/default-export/interfaces/Extension.md#schema)
+prefixes all of its members:
 
 ```ts
 const xqueryOnly = {
   scope: ['xquery'],
-  aggregates: [
-    /* ... only visible to XQuery ... */
-  ],
+  schema: 'my',
+  aggregates: [/* ... visible to XQuery only, as my:name ... */],
 };
 ```
 
-## Worked example: the `datetime` extension
+## A packaged example: `datetime`
 
-The provided [`@dortdb/datetime`](../../api/@dortdb/datetime/index.md) extension bundles date/time helpers and is a good
-reference for how an extension is packaged:
+The provided [`@dortdb/datetime`](../../api/@dortdb/datetime/index.md) extension
+bundles date/time helpers under the `date` schema, and is a good reference for
+how an extension is shipped as its own package:
 
 ```ts
 import { datetime } from '@dortdb/datetime';

@@ -1,12 +1,12 @@
 ---
-sidebar_position: 2
+sidebar_position: 3
 title: Data Sources & Adapters
-description: Register in-memory data and adapt each language to its shape.
+description: Register in-memory data and point each language at its shape.
 ---
 
 # Data Sources & Adapters
 
-## Registering sources
+## Register a source
 
 [`registerSource`](../api/@dortdb/core/default-export/classes/DortDB.md#registersource)
 pairs an in-memory value with a name. It does not copy or convert anything; it
@@ -18,15 +18,16 @@ db.registerSource(['crm', 'invoices'], invoicesArray); // namespaced name
 db.registerSource(['social'], graph);
 ```
 
-The name is an array of parts, which lets you namespace sources. **Anything**
-can be registered (an array, an object, a DOM document, a graph) because it is
-the language's _data adapter_ that decides how to read it.
+The name is an array of parts, which lets you namespace sources; a query then
+refers to the source by the dotted path, for example `crm.invoices`.
 
-## Data adapters
+**Anything** can be registered: an array, an object, a DOM document, or a graph.
+The language's _data adapter_ decides how to read it.
+
+## Choose an adapter
 
 An adapter is the bridge between a language and the concrete shape of your data.
-Each provided language ships with a sensible default, and each can be pointed at
-a different shape by supplying your own adapter in the language's config.
+Each provided language ships with a default:
 
 | Language | Default adapter                                                                                       | Expects                             |
 | -------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -34,66 +35,38 @@ a different shape by supplying your own adapter in the language's config.
 | Cypher   | [`GraphologyDataAdapter`](../api/@dortdb/lang-cypher/default-export/classes/GraphologyDataAdapter.md) | a Graphology graph                  |
 | XQuery   | [`DomDataAdapter`](../api/@dortdb/lang-xquery/default-export/classes/DomDataAdapter.md)               | a DOM document / XML tree           |
 
-### SQL: object rows, or your own accessor
-
-By default SQL treats each array element as a row and each property as a column.
-To read differently-shaped rows (say, `Map`-backed rows) supply an adapter
-with a
-[`createColumnAccessor`](../api/@dortdb/lang-sql/default-export/interfaces/SQLDataAdapter.md#createcolumnaccessor):
+Pass a different one in the language's config when your data has another shape:
 
 ```ts
-const db = new DortDB({
-  mainLang: SQL({
-    adapter: {
-      createColumnAccessor: (prop) => (row: Map<string, unknown>) =>
-        row.get(prop),
-    },
-  }),
-  optimizer: { rules: defaultRules },
-});
-
-db.registerSource(
-  ['users'],
-  [
-    new Map([
-      ['name', 'Alice'],
-      ['age', 30],
-    ]),
-    new Map([
-      ['name', 'Bob'],
-      ['age', 25],
-    ]),
-  ],
-);
-
-db.query('SELECT name, age FROM users WHERE age > 30');
-// data: [{ name: 'Alice', age: 30 }]
+mainLang: SQL({ adapter: myAdapter });
 ```
 
-### Cypher: the graph adapter
+### SQL
+
+By default SQL treats each element of a registered array as a row and each
+property as a column. See [SQL Overview](../lang-sql/overview.md).
+
+### Cypher
 
 The default Graphology adapter expects node **labels** and edge **types** under
 the
 [`gaLabelsOrType`](../api/@dortdb/lang-cypher/default-export/variables/gaLabelsOrType.md)
-symbol key (see [Cypher Overview](../lang-cypher/overview.md)). Because graphs
-can be represented in many ways, the adapter is the seam where you would plug in
-a different graph representation.
+symbol key. See [Cypher Overview](../lang-cypher/overview.md). A plain `labels`
+property is not recognized, and label patterns then match nothing.
 
-### XQuery: DOM, or another tree
+### XQuery
 
-XQuery's
 [`DomDataAdapter`](../api/@dortdb/lang-xquery/default-export/classes/DomDataAdapter.md)
 targets DOM/XML. In the browser the global `document` is used automatically; in
-Node you pass a document from a DOM implementation. The adapter is also the
-mechanism by which XQuery can be retargeted at other tree-shaped data instead of
-DOM. See [XQuery Overview](../lang-xquery/overview.md).
+Node you pass a document from a DOM implementation such as
+[jsdom](https://github.com/jsdom/jsdom):
 
-## Writing an adapter
+```ts
+mainLang: XQuery({ adapter: new DomDataAdapter(doc) });
+```
 
-Adapters are a first-class extension point. The interfaces differ per language
-([`SQLDataAdapter`](../api/@dortdb/lang-sql/default-export/interfaces/SQLDataAdapter.md),
-[`XQueryDataAdapter`](../api/@dortdb/lang-xquery/default-export/interfaces/XQueryDataAdapter.md),
-[`CypherDataAdapter`](../api/@dortdb/lang-cypher/default-export/interfaces/CypherDataAdapter.md)).
-See the API reference for the exact members, and
-[Extending DortDB](./extending/overview.md) for how adapters fit into the
-broader extension model.
+## Read a shape no adapter covers
+
+Adapters are a first-class extension point: writing one is how you point a
+language at `Map`-backed rows, a different graph library, or a tree that is not
+a DOM. See [Data Adapters](./extending/data-adapters.md).

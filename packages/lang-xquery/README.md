@@ -1,9 +1,9 @@
 # @dortdb/lang-xquery
 
-An XQuery language plug-in for [DortDB](https://github.com/filipjezek/dortdb). It
-adds XQuery, the language for **tree-shaped and XML-like data**: DOM documents,
-parsed XML, and similar hierarchical structures, with XPath path navigation and
-FLWOR transformations.
+An XQuery language plug-in for [DortDB](https://github.com/filipjezek/dortdb).
+It adds XQuery for tree-shaped and XML-like data, meaning DOM documents, parsed
+XML, and similar hierarchies. Navigate them with XPath paths and reshape them
+with FLWOR expressions.
 
 ## Installation
 
@@ -21,7 +21,7 @@ import { defaultRules } from '@dortdb/core/optimizer';
 import { XQuery, DomDataAdapter } from '@dortdb/lang-xquery';
 
 const db = new DortDB({
-  // in a browser, XQuery() picks up the global document automatically
+  // in a browser, XQuery() picks up the global document on its own
   mainLang: XQuery({ adapter: new DomDataAdapter(document) }),
   optimizer: { rules: defaultRules },
 });
@@ -35,48 +35,53 @@ const people = new DOMParser().parseFromString(
 );
 db.registerSource(['people'], people);
 
-db.query('for $p in $people/people/person[@age > 25] return string($p)');
-// ['Alice']
+const result = db.query(
+  'for $p in $people/people/person[@age > 25] return string($p)',
+);
+// result.data -> ['Alice']
 ```
 
 ## Data adapter
 
-The default adapter targets DOM and XML trees, and also reads JS object
-properties through the attribute axis (`obj/@prop`). In the browser the global
-`document` is used automatically; in Node.js supply a document from a DOM
-implementation (such as [`jsdom`](https://github.com/jsdom/jsdom)) and make the
-DOM globals available, or provide a custom adapter for your own tree shape.
+The default adapter targets DOM and XML trees. It also reads JavaScript object
+properties through the attribute axis, as in `obj/@prop`. In the browser it uses
+the global `document`. In Node.js, supply a document from a DOM implementation
+such as [jsdom](https://github.com/jsdom/jsdom) and make the DOM globals
+available, or write a custom adapter for your own tree shape.
 
 ## Dialect
 
-This is a subset of **XQuery 3.0** focused on data selection: path expressions,
-FLWOR, and sequence operations. It deliberately omits the type system, so the
-following are **not** available and are not planned: the `as` keyword,
-`typeswitch`, `instance of`, `treat`, `castable`, `validate`, function types
-other than `function(*)`, and named function references with arity
-(`fnname#arity`). Only `cast` expressions are supported.
+This is a subset of XQuery 3.0 for data selection: path expressions, FLWOR, and
+sequence operations. It leaves out the type system by design, so the `as`
+keyword, `typeswitch`, `instance of`, `treat`, `castable`, `validate`, function
+types other than `function(*)`, and named function references with arity
+(`fnname#arity`) are unavailable, and there are no plans to add them. Of the
+type-related syntax, only `cast` expressions work.
 
-Not implemented today, but possibly added later: `try` / `catch`, pragma
-expressions, the `window` FLWOR clause, inline functions, `%private` / `%public`
-annotations, and module prolog features beyond namespace definitions.
+These are missing today and may arrive later: `try` and `catch`, pragma
+expressions, the `window` FLWOR clause, inline functions, the `%private` and
+`%public` annotations, and module prolog features other than namespace
+definitions.
 
 ## Custom plan operators
 
 XQuery extends the DortDB
 [unified algebra](https://filipjezek.github.io/dortdb/docs/formalism/operators)
-with two operators:
+with two operators.
 
-| Operator         | Description                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ProjectionSize` | Adds an attribute holding the total number of rows in the stream (exposes `$fs:last` during path navigation).                                     |
-| `TreeJoin`       | Implements path steps like `a/b/c`. Like `ProjectionConcat`, but its expression yields items, and it also supplies the XQuery focus per step (`$fs:dot`, `$fs:position`, `$fs:last`). |
+| Operator                                                                                        | Description                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`ProjectionSize`](https://filipjezek.github.io/dortdb/docs/formalism/operators#projectionsize) | Adds an attribute holding the total number of rows in the stream. It exposes `$fs:last` during path navigation.                                                                                                                                                                      |
+| [`TreeJoin`](https://filipjezek.github.io/dortdb/docs/formalism/operators#treejoin)             | Implements path steps such as `a/b/c`. It works like [`ProjectionConcat`](https://filipjezek.github.io/dortdb/docs/formalism/operators#projectionconcat), except that its expression yields items and it supplies the XQuery focus per step (`$fs:dot`, `$fs:position`, `$fs:last`). |
 
-These demonstrate that the algebra is extensible; see
+Both operators are proof that the algebra takes extensions. See
 [Extending DortDB](https://filipjezek.github.io/dortdb/docs/guides/extending/overview).
 
 ## Documentation
 
-See the [XQuery overview](https://filipjezek.github.io/dortdb/docs/lang-xquery/overview)
-and [dialect reference](https://filipjezek.github.io/dortdb/docs/lang-xquery/dialect),
+See the
+[XQuery overview](https://filipjezek.github.io/dortdb/docs/lang-xquery/overview)
+and the
+[dialect reference](https://filipjezek.github.io/dortdb/docs/lang-xquery/dialect),
 or the full docs at
 [filipjezek.github.io/dortdb](https://filipjezek.github.io/dortdb).

@@ -20,7 +20,7 @@ const FeatureList: FeatureItem[] = [
     description: (
       <>
         The core, each language, and each extension is a separate package, so a
-        browser bundle ships only what you actually import.
+        browser bundle ships only what you import.
       </>
     ),
   },
@@ -52,9 +52,8 @@ const FeatureList: FeatureItem[] = [
     to: '/docs/guides/extending/overview',
     description: (
       <>
-        Add your own optimizer rules, index types, functions, and data
-        adapters, all over plain in-memory values that register in constant
-        time.
+        Add your own optimizer rules, index types, functions, and data adapters,
+        all over plain in-memory values that register in constant time.
       </>
     ),
   },

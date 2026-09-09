@@ -1,19 +1,17 @@
 ---
-sidebar_position: 1
+sidebar_position: 2
 title: Cross-language Queries
 description: Embed one query language inside another with LANG blocks.
 ---
 
 # Cross-language Queries
 
-DortDB's defining feature is that a single query can use **more than one
-language**. Because every language compiles to the same
-[unified algebra](../formalism/algebra.md), a nested language block is not an
-opaque call; it becomes part of one plan that is optimized and executed as a
-whole. That is what lets the optimizer, for example, push a filter from an outer
-SQL query down into an inner Cypher subquery.
+A `LANG <name>` block hands part of a query to another language. The block can
+appear anywhere a subquery or atomic expression is allowed. It ends when its
+enclosing scope ends, typically at a closing parenthesis, or at an explicit
+`LANG EXIT`. Blocks nest to any depth.
 
-To use more than one language, load them all on the engine:
+Every recipe below assumes an engine with the languages it uses loaded:
 
 ```ts
 const db = new DortDB({
@@ -23,12 +21,15 @@ const db = new DortDB({
 });
 ```
 
-## Switching languages with `LANG`
+For a first end-to-end walkthrough with runnable data, start with
+[Mixing Languages](../getting-started/mixing-languages.md). One algebra, one
+plan, and one optimizer pass run across the boundary.
+[Architecture](../core/architecture.md) explains why.
 
-Inside a query, a `LANG <name>` block switches to another language. A block can
-appear anywhere a subquery or atomic expression is allowed, and it ends when its
-enclosing scope ends, typically at a closing parenthesis. You can also end a block
-explicitly with `LANG EXIT`.
+## Use a graph query as a SQL table
+
+A block that produces rows can be joined like any other subquery. Alias it as
+you would a derived table:
 
 <MulticodeBlock>
 
@@ -46,15 +47,19 @@ JOIN (
 
 ```sql
 ) AS friends ON people.id = friends.pid
+ORDER BY friends.cnt DESC
 ```
 
 </MulticodeBlock>
 
-Here SQL is the outer language and a Cypher block computes a friend count per
-person; the result is joined back like any other subquery.
+Note that `ORDER BY` names `friends.cnt` rather than the `friend_count` alias:
+with two sources in scope an unqualified column is ambiguous. See
+[SQL restrictions](../lang-sql/dialect.md#restrictions-from-the-schemaless-model).
 
-The outer language can just as easily be Cypher or XQuery. This Cypher query
-unwraps rows produced by an inner SQL query:
+## Use a SQL result inside Cypher
+
+The outer language is not privileged. Any loaded language can host any other.
+This Cypher query unwraps rows produced by SQL:
 
 <MulticodeBlock>
 
@@ -64,7 +69,7 @@ UNWIND (
 ```
 
 ```sql
-  SELECT id FROM people ORDER BY name
+  SELECT people.id FROM people ORDER BY people.name
 ```
 
 ```cypher
@@ -74,26 +79,15 @@ RETURN pid
 
 </MulticodeBlock>
 
-It is also possible to specify the top-level language like so:
+To make a whole query use a non-default language without changing the engine
+config, either open with a top-level `LANG` line or pass the
+[`mainLang` option](./running-queries.md#choose-the-language-for-one-query).
 
-<MulticodeBlock>
+## Filter on a value computed in another language
 
-```txt
-LANG sql
-```
-
-```sql
-SELECT id FROM people ORDER BY name
-```
-
-</MulticodeBlock>
-
-## Referencing the surrounding scope
-
-An inner block can read values from the language scopes that surround it, which
-makes correlated subqueries across languages possible. This SQL query keeps only
-the people who have more than one friend in the graph, using the outer
-`people.id` inside the Cypher block:
+An inner block can read the scopes that surround it, which is what makes
+correlated cross-language subqueries possible. Here the Cypher block uses the
+outer `people.id`, so it is evaluated per row:
 
 <MulticodeBlock>
 
@@ -115,35 +109,43 @@ WHERE (
 
 </MulticodeBlock>
 
-### The `nonlocal` prefix (SQL)
+The block returns a single value here rather than rows, so it can stand where a
+scalar is expected. Whether a block produces rows or values is a property of the
+language and the query. See
+[Unified Object Representation](../formalism/object-representation.md).
 
-In SQL, an unqualified column is assumed to belong to the current `FROM` table.
-When SQL is embedded in a language that does not prefix identifiers (such as
-Cypher), that assumption gets in the way, since you may need to refer to a value from
-an outer scope rather than the current table. Prefix the column with the
-`nonlocal` schema to do so; DortDB then resolves it against the nearest outer
-definition instead of the current table. See
-[SQL restrictions](../lang-sql/dialect.md#restrictions-from-the-schemaless-model).
+## Reach an outer value from embedded SQL
 
-## Tuples vs. items
+In SQL an unqualified column is assumed to belong to the current `FROM` table.
+When SQL is embedded in a language that does not prefix its identifiers, such as
+Cypher, that assumption gets in the way: you need to name a value from the
+enclosing scope, not a column of the current table. Prefix it with the
+`nonlocal` schema:
 
-The unified model has two kinds of data, and it determines what a nested block
-gives back to its host:
+<MulticodeBlock>
 
-- **Tuples** are rows with named attributes (relational-style). A block that
-  produces tuples can be treated as a table: joined, unwrapped, and so on.
-- **Items** are single opaque values (or sequences of them). A block that
-  produces items behaves like a scalar or a list.
+```cypher
+MATCH (p:Person)
+WITH p.id AS pid, p.name AS name
+RETURN name, (
+  LANG sql
+```
 
-This is why an embedded SQL or Cypher block can stand in for a table, while an
-XQuery block yields a sequence of items rather than rows, and why a
-single-column, single-row subquery can be used where a scalar is expected. The
-formal treatment is in
-[Object Representation](../formalism/object-representation.md).
+```sql
+  SELECT people.city FROM people WHERE people.id = nonlocal.pid
+```
 
-## Nesting depth
+```cypher
+) AS city
+```
 
-Language blocks nest to any depth, and each inner block can reference values from
-any of the scopes above it. The whole nested structure lowers to one operator
-tree, so cross-language optimization applies across every boundary rather than
-stopping at it.
+</MulticodeBlock>
+
+:::warning[Omitting `nonlocal` fails quietly]
+
+Written as `WHERE people.id = pid`, the same query resolves `pid` against
+`people` instead of the Cypher scope. It parses, it runs, and every row comes
+back with `city` set to `null`. If a cross-language predicate matches nothing,
+check this first.
+
+:::

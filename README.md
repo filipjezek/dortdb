@@ -21,11 +21,11 @@
   🎓 <a href="http://hdl.handle.net/20.500.11956/209701"><strong>Thesis</strong></a>
 </p>
 
-DortDB queries arrays, DOM trees, and graphs **in place**, without moving them
-into a separate database process. It is not tied to one query language: SQL,
-Cypher, and XQuery ship in the box, they can be **mixed in a single query**, and
-you can add your own. Every language compiles to one shared algebra, so a
-cross-model query is optimized and executed as a single plan.
+DortDB queries arrays, DOM trees, and graphs in place, without moving them into a
+separate database process. SQL, Cypher, and XQuery come with it, you can mix them
+in a single query, and you can add a language of your own. Every language
+compiles to one shared algebra, so the optimizer plans and the executor runs a
+cross-model query as a single plan.
 
 ```ts
 import { DortDB } from '@dortdb/core';
@@ -40,7 +40,7 @@ db.registerSource(['users'], [
 ]);
 
 db.query('SELECT name FROM users WHERE age > 27');
-// { schema: ['name'], data: [{ name: 'Alice' }] }
+// -> { schema: ['name'], data: [{ name: 'Alice' }] }
 ```
 
 ## Contents
@@ -57,20 +57,20 @@ db.query('SELECT name FROM users WHERE age > 27');
 
 ## Is DortDB for you?
 
-**DortDB lets you:**
+DortDB lets you:
 
-- Query data that is already in memory (arrays, DOM/XML, graphs) with no import or copy step.
-- Mix relational, document, and graph queries in one query, each part in the language that fits it best.
+- Query data that is already in memory, such as arrays, DOM and XML trees, and graphs, with no import or copy step.
+- Mix relational, document, and graph queries in one query, each part in the language that suits it.
 - Ship a small, tree-shakeable engine to the browser or Node, bundling only the languages you use.
 - Extend the engine with your own languages, functions, indices, or optimizer rules.
 
-**DortDB does not:**
+DortDB does not:
 
-- Provide persistence, transactions, or data modification. DortDB is read-only and in-memory only.
-- Have cost-based optimization or multi-threaded execution over very large datasets. The optimizer is rule-based and execution is single-threaded.
-- Ship extensive built-in libraries for each language (yet) (you can add your own).
+- Provide persistence, transactions, or data modification. It reads in-memory data and nothing else.
+- Optimize by cost, or spread execution over threads. The optimizer is rule-based and execution is single-threaded, which shows on very large datasets.
+- Ship a large built-in library for each language yet. Add the functions you miss as an extension.
 
-See [Alternatives](#alternatives) for libraries that may be a better fit for your use case.
+See [Alternatives](#alternatives) for libraries that may suit your use case better.
 
 ## Installation
 
@@ -82,15 +82,15 @@ npm i @dortdb/core @dortdb/lang-sql
 npm i @dortdb/lang-cypher graphology @dortdb/lang-xquery
 ```
 
-`graphology` is a peer dependency of the Cypher
-package only.
+Only the Cypher package needs Graphology, as a peer dependency.
 
 ## Multiple languages in one query
 
-The distinctive feature of DortDB is **embedding one language inside another**. A
-`LANG` block switches languages, and the inner query can reference values from
-the surrounding scope. Because everything lowers to the same algebra, the whole
-query is optimized and executed as one plan rather than as opaque nested calls.
+The feature that sets DortDB apart is embedding one language inside another. A
+`LANG` block switches languages, and the inner query can read values from the
+surrounding scope. Everything lowers to the same algebra, so the engine
+optimizes and runs the whole query as one plan instead of as opaque nested
+calls.
 
 ```ts
 const db = new DortDB({
@@ -121,15 +121,16 @@ for the full syntax and scope rules.
 
 ## Data adapters
 
-DortDB decouples each language from the concrete shape of your data through
-**data adapters**, so you can point a language at differently-shaped sources. For
-example, teaching SQL to read `Map`-backed rows instead of plain objects:
+A data adapter separates a language from the concrete shape of your data, so you
+can point a language at sources of another shape. This one teaches SQL to read
+`Map`-backed rows instead of plain objects.
 
 ```ts
 const db = new DortDB({
   mainLang: SQL({
     adapter: {
       createColumnAccessor: (prop) => (row: Map<string, unknown>) => row.get(prop),
+      createRow: (keys, values) => new Map(keys.map((k, i) => [k, values[i]])),
     },
   }),
   optimizer: { rules: defaultRules },
@@ -141,7 +142,12 @@ db.registerSource(['users'], [
 ]);
 
 db.query('SELECT name, age FROM users WHERE age > 27');
+// -> { schema: ['name', 'age'], data: [{ name: 'Alice', age: 30 }] }
 ```
+
+An adapter needs both members. [`createColumnAccessor`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/lang-sql/default-export/interfaces/SQLDataAdapter/#createcolumnaccessor) reads a column out of a
+row, and [`createRow`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/lang-sql/default-export/interfaces/SQLDataAdapter/#createrow) builds a row of the same shape when the engine constructs
+one itself. See [Data Adapters](https://filipjezek.github.io/dortdb/docs/guides/extending/data-adapters).
 
 ## Secondary indices
 
@@ -158,8 +164,9 @@ db.createIndex(['users'], ['age'], MapIndex);
 db.createIndex(['users'], ['name[0] + age'], MapIndex);
 ```
 
-Index classes can also accelerate joins over non-indexed streams. Make them
-available to the executor with `hashJoinIndices`:
+An index class can also speed up joins over streams that have no index of their
+own. List those classes in [`hashJoinIndices`](https://filipjezek.github.io/dortdb/docs/api/@dortdb/core/default-export/interfaces/ExecutorConfig#hashjoinindices) to make them available to the
+executor.
 
 ```ts
 new DortDB({
@@ -173,9 +180,9 @@ See [Indexing & Performance](https://filipjezek.github.io/dortdb/docs/guides/ind
 
 ## Extensions
 
-Bundle custom functions, operators, aggregates, and casts as an extension. The
-provided [`@dortdb/datetime`](./packages/extensions/datetime) extension adds
-date/time helpers:
+Package your own functions, operators, aggregates, and casts as an extension.
+The [`@dortdb/datetime`](./packages/extensions/datetime) extension in this repo
+adds date and time functions.
 
 ```ts
 import { datetime } from '@dortdb/datetime';
@@ -186,7 +193,7 @@ const db = new DortDB({
   extensions: [datetime],
 });
 
-db.query(`SELECT date.sub(now(), interval('3 years'))`);
+db.query(`SELECT date.sub(now(), interval('3 years')) AS cutoff`);
 ```
 
 See [Extending DortDB](https://filipjezek.github.io/dortdb/docs/guides/extending/overview).
@@ -202,43 +209,44 @@ See [Extending DortDB](https://filipjezek.github.io/dortdb/docs/guides/extending
 | [`@dortdb/datetime`](./packages/extensions/datetime) | Example extension bundling date/time functions. |
 
 The `@dortdb/lang-cypher` package is a set of implementation extensions to
-Cypher, based on the [openCypher](https://opencypher.org/) grammar (Apache
-License 2.0). It is not approved by the openCypher Implementers Group. Cypher® is
-a registered trademark of Neo4j, Inc.
+Cypher, based on the [openCypher](https://opencypher.org/) grammar, which is
+under the Apache License 2.0. The openCypher Implementers Group has not approved
+it. Cypher® is a registered trademark of Neo4j, Inc.
 
 ## Documentation
 
-Full documentation, guides, and a generated API reference live at
-**[filipjezek.github.io/dortdb](https://filipjezek.github.io/dortdb)**:
+The full documentation, the guides, and a generated API reference are at
+**[filipjezek.github.io/dortdb](https://filipjezek.github.io/dortdb)**.
 
-- [Getting Started](https://filipjezek.github.io/dortdb/docs/intro)
-- [Cross-language Queries](https://filipjezek.github.io/dortdb/docs/guides/cross-language-queries)
-- [Core Concepts](https://filipjezek.github.io/dortdb/docs/core/architecture) and the [Formalism](https://filipjezek.github.io/dortdb/docs/formalism/overview)
+- Tutorials: [Installation](https://filipjezek.github.io/dortdb/docs/getting-started/installation) → [Your First Query](https://filipjezek.github.io/dortdb/docs/getting-started/first-query) → [Mixing Languages](https://filipjezek.github.io/dortdb/docs/getting-started/mixing-languages)
+- Guides: [Running Queries](https://filipjezek.github.io/dortdb/docs/guides/running-queries), [Cross-language Queries](https://filipjezek.github.io/dortdb/docs/guides/cross-language-queries), [Data Sources & Adapters](https://filipjezek.github.io/dortdb/docs/guides/data-sources-and-adapters), [Indexing & Performance](https://filipjezek.github.io/dortdb/docs/guides/indexing-and-performance), [Inspecting Plans](https://filipjezek.github.io/dortdb/docs/guides/inspecting-plans)
+- [Architecture](https://filipjezek.github.io/dortdb/docs/core/architecture) and the [Formalism](https://filipjezek.github.io/dortdb/docs/formalism/overview)
 - [Extending DortDB](https://filipjezek.github.io/dortdb/docs/guides/extending/overview)
+- [API reference](https://filipjezek.github.io/dortdb/docs/api)
 
-The design and formal background are described in depth in the
-[thesis](http://hdl.handle.net/20.500.11956/209701).
+The [thesis](http://hdl.handle.net/20.500.11956/209701) covers the design and the
+formal background in depth.
 
 ## Alternatives
 
-Is DortDB not the right tool for your use case? Here are some other libraries:
+If DortDB is not the right tool for your use case, try one of these libraries.
 
-**SQL:**
+### SQL
 
-- [AlaSQL](https://github.com/AlaSQL/alasql): A full SQL engine for Node and the browser, with persistence and data modification. It is larger and mostly slower than DortDB, but has more features and built-in functions. Can work on existing arrays etc.
-- [sql.js](https://github.com/sql-js/sql.js): SQLite compiled to WebAssembly. It is a full, very fast SQL engine with persistence and data modification, but it requires copying data into its own database format.
-- [PGlite](https://github.com/electric-sql/pglite): PostgreSQL compiled to WebAssembly. Similar as above.
-- [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm): High-performance analytical SQL engine compiled to WebAssembly. Provides many extensions and features, requires copying data into its own database format.
+- [AlaSQL](https://github.com/AlaSQL/alasql): A full SQL engine for Node and the browser, with persistence and data modification. It queries existing arrays too. It is larger and mostly slower than DortDB, and it has more features and built-in functions.
+- [sql.js](https://github.com/sql-js/sql.js): SQLite compiled to WebAssembly. A full, very fast SQL engine with persistence and data modification, but you have to copy your data into its database format.
+- [PGlite](https://github.com/electric-sql/pglite): PostgreSQL compiled to WebAssembly, with the same trade-off as sql.js.
+- [DuckDB-WASM](https://github.com/duckdb/duckdb-wasm): An analytical SQL engine compiled to WebAssembly. Many extensions and features, and again a copy into its own database format.
 
-**XQuery:**
+### XQuery
 
-- [fontoxpath](https://github.com/FontoXML/fontoxpath): An XQuery 3.1 engine for Node and the browser. Can modify data. Likely faster than DortDB, but have not compared yet.
-- [`document.evaluate`](https://developer.mozilla.org/en-US/docs/Web/API/Document/evaluate): The built-in XPath engine in browsers. Can only evaluate XPath, not full XQuery.
+- [fontoxpath](https://github.com/FontoXML/fontoxpath): An XQuery 3.1 engine for Node and the browser that can also modify data. Probably faster than DortDB, though I have not measured it.
+- [`document.evaluate`](https://developer.mozilla.org/en-US/docs/Web/API/Document/evaluate): The XPath engine built into browsers. It evaluates XPath only, not full XQuery.
 
-**No query language:**
+### No query language
 
-- [PouchDB](https://github.com/apache/pouchdb): Inspired by Apache CouchDB, can store data in IndexedDB or WebSQL in the browser, and sync with a CouchDB server. Lightweight.
-- [RxDB](https://github.com/pubkey/rxdb): A reactive database with offline-first support. Can sync with a server. More features than PouchDB, but also larger and more complex.
+- [PouchDB](https://github.com/apache/pouchdb): A lightweight database inspired by Apache CouchDB. It stores data in IndexedDB or WebSQL in the browser and syncs with a CouchDB server.
+- [RxDB](https://github.com/pubkey/rxdb): A reactive, offline-first database that syncs with a server. More features than PouchDB, and larger and more complex for it.
 
 ## License
 
