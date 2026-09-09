@@ -1,3 +1,40 @@
+## 2.1.1 (2026-09-09)
+
+### 🩹 Fixes
+
+- SQL IS NOT operator ([6417d60](https://github.com/filipjezek/dortdb/commit/6417d60))
+- SQL -> operator not working in Node ([7b6a7dc](https://github.com/filipjezek/dortdb/commit/7b6a7dc))
+- allow escaping of LIKE patterns ([9767e9d](https://github.com/filipjezek/dortdb/commit/9767e9d))
+- SQL LIKE with escaped characters ([6caf7be](https://github.com/filipjezek/dortdb/commit/6caf7be))
+- LIMIT 0 should return no items ([c39e7dc](https://github.com/filipjezek/dortdb/commit/c39e7dc))
+- bugfixes in SQL quantifiers ([ea28d36](https://github.com/filipjezek/dortdb/commit/ea28d36))
+- SQL recursive CTEs with JOINS ([7a6470c](https://github.com/filipjezek/dortdb/commit/7a6470c))
+- outer joins returning two empty rows ([03f665a](https://github.com/filipjezek/dortdb/commit/03f665a))
+- correct three-valued AND, OR ([2633fcd](https://github.com/filipjezek/dortdb/commit/2633fcd))
+- attribute namespaces in xquery ([9cdb838](https://github.com/filipjezek/dortdb/commit/9cdb838))
+- align xquery math aggregates with official specs ([1a2a2d0](https://github.com/filipjezek/dortdb/commit/1a2a2d0))
+- XQuery should clone elements when necessary ([a3debef](https://github.com/filipjezek/dortdb/commit/a3debef))
+- xquery boolean operators treat empty sequence as false ([b90101b](https://github.com/filipjezek/dortdb/commit/b90101b))
+- xquery quantified expressions ([1e5830c](https://github.com/filipjezek/dortdb/commit/1e5830c))
+- cypher quantified expressions ([0c3df0a](https://github.com/filipjezek/dortdb/commit/0c3df0a))
+- xquery hyphenated names ([137f5f8](https://github.com/filipjezek/dortdb/commit/137f5f8))
+- xquery positional predicates ([aef5803](https://github.com/filipjezek/dortdb/commit/aef5803))
+- cypher `+` should concatenate lists ([f531409](https://github.com/filipjezek/dortdb/commit/f531409))
+- cypher negative list indices ([4633881](https://github.com/filipjezek/dortdb/commit/4633881))
+- cypher optional match nulled out existing cols ([b04cb32](https://github.com/filipjezek/dortdb/commit/b04cb32))
+- cypher orderby asc by default ([b866a36](https://github.com/filipjezek/dortdb/commit/b866a36))
+- cypher negated inline pattern predicates ([0cfc98f](https://github.com/filipjezek/dortdb/commit/0cfc98f))
+- cypher undirected patterns should not include self-pairs ([b47506b](https://github.com/filipjezek/dortdb/commit/b47506b))
+- shortcut nulls in cypher "+" operator ([a8181f3](https://github.com/filipjezek/dortdb/commit/a8181f3))
+- cypher union queries ([45cd370](https://github.com/filipjezek/dortdb/commit/45cd370))
+- incorrect attribute renaming in plan subtrees ([4dc0cad](https://github.com/filipjezek/dortdb/commit/4dc0cad))
+- sql lateral joins on langswitches ([7778dd4](https://github.com/filipjezek/dortdb/commit/7778dd4))
+- cypher zero-length recursion ([ebf638a](https://github.com/filipjezek/dortdb/commit/ebf638a))
+
+### ❤️ Thank You
+
+- Filip Ježek @filipjezek
+
 ## 2.1.0 (2026-07-15)
 
 ### 🚀 Features
