@@ -228,7 +228,19 @@ export class QueryPageComponent {
         };
       }
     } catch (err) {
-      this.error = err as Error;
+      if (
+        err instanceof Error &&
+        (err.message.match(/[a-z]+ is not iterable/gi) ||
+          err.message.match(
+            /can't access property Symbol\.iterator, [a-z]+ is undefined/gi,
+          ))
+      ) {
+        this.error = new Error(
+          'No data to execute over. Please download data in the "Data sources" dialog first.\nAlternatively, just parsing queries does not require data.',
+        );
+      } else {
+        this.error = err as Error;
+      }
       console.error(err);
     }
   }
