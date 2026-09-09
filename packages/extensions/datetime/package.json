@@ -1,6 +1,6 @@
 {
   "name": "@dortdb/datetime",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "DateTime extension for DortDB",
   "main": "./dist/index.js",
@@ -43,7 +43,7 @@
     }
   },
   "peerDependencies": {
-    "@dortdb/core": "^2.1.0"
+    "@dortdb/core": "^2.1.1"
   },
   "dependencies": {
     "@swc/helpers": "~0.5.11",
