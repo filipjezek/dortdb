@@ -87,7 +87,9 @@ RegularQuery = from:(@FromClause _)? q:SingleQuery setops:(_? @Union)* {
   return q;
 } ;
 
-FromClause = 'FROM'i _ @SymbolicName ;
+FromClause = 'FROM'i _ ids:SymbolicName|1.., _? '.' _?| {
+  return new ast.CypherIdentifier(ids.map((id) => id.idOriginal).join('.'));
+} ;
 
 Union = SetOp SingleQuery ;
 
