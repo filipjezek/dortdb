@@ -52,9 +52,10 @@ import {
   OptimizerListItem,
 } from './optimizer-list/optimizer-list.component';
 import { UnibenchService } from '../services/unibench.service';
-import { TpchData, UnibenchData } from '@dortdb/dataloaders';
+import { OsintData, TpchData, UnibenchData } from '@dortdb/dataloaders';
 import { TPCHService } from '../services/tpch.service';
 import { CodeInputComponent } from './code-input/code-input.component';
+import { OsintService } from '../services/osint.service';
 
 @Component({
   selector: 'dort-query-page',
@@ -111,6 +112,7 @@ export class QueryPageComponent {
   private dialogS = inject(MatDialog);
   private unibenchS = inject(UnibenchService);
   private tpchS = inject(TPCHService);
+  private osintS = inject(OsintService);
   private allOptimizations = [
     UnnestSubqueries,
     mergeToFromItems,
@@ -160,6 +162,7 @@ export class QueryPageComponent {
     optimizerOptions: this.optimizerOptions,
   });
   unibenchData: UnibenchData;
+  osintData: OsintData;
   tpchData: TpchData;
   plan: PlanOperator;
   output: QueryResult;
@@ -189,6 +192,7 @@ export class QueryPageComponent {
 
     this.registerUnibench();
     this.registerTPCH();
+    this.registerOsint();
   }
 
   parse() {
@@ -317,6 +321,7 @@ export class QueryPageComponent {
     ref.afterClosed().subscribe(() => {
       this.registerUnibench();
       this.registerTPCH();
+      this.registerOsint();
     });
   }
 
@@ -349,5 +354,37 @@ export class QueryPageComponent {
     this.db.createIndex(['region'], ['regionkey'], MapIndex);
     this.db.createIndex(['supplier'], ['suppkey'], MapIndex);
     this.db.createIndex(['supplier'], ['nationkey'], MapIndex);
+  }
+
+  private async registerOsint() {
+    if (this.osintData) return;
+    this.osintData = await this.osintS.getDataIfAvailable();
+    if (!this.osintData) return;
+
+    this.db.registerSource(['companies'], this.osintData.companies);
+    this.db.registerSource(['evidence'], this.osintData.evidence);
+    this.db.registerSource(['osint', 'graph'], this.osintData.graph);
+    this.db.registerSource(['people'], this.osintData.people);
+    this.db.registerSource(['sources'], this.osintData.sources);
+    this.db.registerSource(
+      ['watchlist_entries'],
+      this.osintData.watchlist_entries,
+    );
+    this.db.registerSource(['watchlists'], this.osintData.watchlists);
+
+    this.db.createIndex(['people'], ['person_id'], MapIndex);
+    this.db.createIndex(['companies'], ['company_id'], MapIndex);
+    this.db.createIndex(['sources'], ['source_id'], MapIndex);
+    this.db.createIndex(['watchlists'], ['list_id'], MapIndex);
+    this.db.createIndex(['watchlist_entries'], ['list_id'], MapIndex);
+    this.db.createIndex(['watchlist_entries'], ['entry_id'], MapIndex);
+    this.db.createIndex(['watchlist_entries'], ['person_id'], MapIndex);
+    this.db.createIndex(['watchlist_entries'], ['company_id'], MapIndex);
+    this.db.createIndex(['osint', 'graph', 'nodes'], [], ConnectionIndex);
+    this.db.createIndex(['osint', 'graph', 'nodes'], ['x.id'], MapIndex, {
+      fromItemKey: ['x'],
+      mainLang: 'cypher',
+    });
+    this.db.createIndex(['osint', 'graph', 'edges'], [], ConnectionIndex);
   }
 }

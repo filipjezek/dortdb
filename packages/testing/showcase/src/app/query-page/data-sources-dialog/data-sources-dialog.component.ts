@@ -9,6 +9,7 @@ import { UnibenchService } from '../../services/unibench.service';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TPCHService } from '../../services/tpch.service';
 import { DatasetService } from '../../services/dataset.service';
+import { OsintService } from '../../services/osint.service';
 
 interface Source {
   name: string;
@@ -354,7 +355,123 @@ export class DataSourcesDialogComponent {
       indices: [`db.createIndex(['region'], ['regionkey'], MapIndex);`],
     },
   ];
-  sources: Source[] = [...this.unibenchSources, ...this.tpchSources];
+  osintSources: Source[] = [
+    {
+      name: 'companies',
+      description: 'OSINT data. Companies represented as JS objects.',
+      lang: 'javascript',
+      indices: [`db.createIndex(['companies'], ['company_id'], MapIndex);`],
+      example: `[{
+  "company_id": "C000001",
+  "name": "Verisense Industries Pte Ltd",
+  "registration_number": "SG-507466",
+  "country": "SG",
+  "founded_at": "1994-12-03T00:00:00.000Z"
+}, /* ... */]`,
+    },
+    {
+      name: 'people',
+      description: 'OSINT data. People represented as JS objects.',
+      lang: 'javascript',
+      indices: [`db.createIndex(['people'], ['person_id'], MapIndex);`],
+      example: `[{
+  "person_id": "P000001",
+  "name": "Andreas Wagner",
+  "date_of_birth": "1980-11-09T00:00:00.000Z",
+  "nationality": "DE"
+}, /* ... */]`,
+    },
+    {
+      name: 'sources',
+      description:
+        'OSINT data. Sources of information represented as JS objects.',
+      lang: 'javascript',
+      indices: [`db.createIndex(['sources'], ['source_id'], MapIndex);`],
+      example: `[{
+  "source_id": "S001",
+  "name": "UK Companies Registry",
+  "source_type": "registry",
+  "reliability": 0.97
+}, /* ... */]`,
+    },
+    {
+      name: 'watchlists',
+      description:
+        'OSINT data. Watchlists of companies and people represented as JS objects.',
+      lang: 'javascript',
+      indices: [`db.createIndex(['watchlists'], ['list_id'], MapIndex);`],
+      example: `[{
+  "list_id": "WL001",
+  "name": "Consolidated Financial Sanctions List",
+  "issuer": "Office of Financial Sanctions (fictional)"
+}, /* ... */]`,
+    },
+    {
+      name: 'watchlist_entries',
+      description:
+        'OSINT data. A mapping table of watchlist entries represented as JS objects.',
+      lang: 'javascript',
+      indices: [
+        `db.createIndex(['watchlist_entries'], ['list_id'], MapIndex);`,
+        `db.createIndex(['watchlist_entries'], ['entry_id'], MapIndex);`,
+        `db.createIndex(['watchlist_entries'], ['person_id'], MapIndex);`,
+        `db.createIndex(['watchlist_entries'], ['company_id'], MapIndex);`,
+      ],
+      example: `[{
+  "entry_id": "W00001",
+  "list_id": "WL001",
+  "person_id": "P000213",
+  "company_id": "",
+  "listed_name": "DEKKER, Merel Sophie",
+  "listed_at": "2020-08-29T00:00:00.000Z",
+  "reason": "asset freeze"
+}, /* ... */]`,
+    },
+    {
+      name: 'evidence',
+      description:
+        'OSINT data. Evidence represented as XML. Contains emails, documents, and other files.',
+      lang: 'markup',
+      example: `<?xml version="1.0" encoding="UTF-8"?>
+<evidence>
+  <document id="D0000001" type="meeting_note" published="2025-07-11">
+    <title>Notes: call about Oriel Obsidian Software</title>
+    <source ref="S011" url="https://example.invalid/source/D0000001"/>
+    <tags>
+      <tag>procurement</tag>
+      <tag>litigation</tag>
+      <tag>governance</tag>
+    </tags>
+    <entities>
+      <entity ref="P000488" type="person" confidence="0.98">Natalie Kensington</entity>
+      <entity ref="C000135" type="company" confidence="0.97">Oriel Obsidian Software</entity>
+    </entities>
+    <content format="text" xml:lang="en">The record was collected during a review of corporate activity in CH. The source metadata was retained so that analysts can trace the origin and reliability of each claim. Investigators noted that the reported event occurred on 2025-07-11 and may require corroboration. The named parties should be treated as leads rather than as evidence of wrongdoing. This extract is synthetic demonstration content and does not describe a real person or company. The material refers to a transfer, appointment, or commercial arrangement involving Oriel Obsidian Software. The named parties should be treated as leads rather than as evidence of wrongdoing. A separate record may contain additional context about the entities and dates mentioned here. The material refers to a transfer, appointment, or commercial arrangement involving Oriel Obsidian Software. Investigators noted that the reported event occurred on 2025-07-11 and may require corroboration. The named parties should be treated as leads rather than as evidence of wrongdoing. This extract is synthetic demonstration content and does not describe a real person or company. The source describes a business relationship involving Oriel Obsidian Software and references Natalie Kensington. The material refers to a transfer, appointment, or commercial arrangement involving Oriel Obsidian Software. The material refers to a transfer, appointment, or commercial arrangement involving Oriel Obsidian Software. The record was collected during a review of corporate activity in CH. Investigators noted that the reported event occurred on 2025-07-11 and may require corroboration. Investigators noted that the reported event occurred on 2025-07-11 and may require corroboration. Investigators noted that the reported event occurred on 2025-07-11 and may require corroboration.</content>
+  </document>
+  <!-- more evidence records -->
+</evidence>`,
+    },
+    {
+      name: 'osint.graph',
+      description:
+        'OSINT data. A graph of relations between companies and people represented as Graphology graph.',
+      lang: 'javascript',
+      img: 'osint-graph.svg',
+      indices: [
+        `db.createIndex(['osint.graph', 'nodes'], [], ConnectionIndex);`,
+        `db.createIndex(['osint.graph', 'edges'], [], ConnectionIndex);`,
+        `db.createIndex(['osint.graph', 'nodes'], ['x.id'], MapIndex, {
+  fromItemKey: ['x'],
+  mainLang: 'cypher',
+});`,
+      ],
+    },
+  ];
+  sources: Source[] = [
+    ...this.osintSources,
+    ...this.unibenchSources,
+    ...this.tpchSources,
+  ];
   unibench: string[] = [
     'For a given CUSTOMER, find their profile, orders, feedback, and posts.',
     'For a given PRODUCT, find the persons who had bought it and posted on it.',
@@ -374,9 +491,16 @@ export class DataSourcesDialogComponent {
 
   unibenchS = inject(UnibenchService);
   tpchS = inject(TPCHService);
+  osintS = inject(OsintService);
   private sanitizer = inject(DomSanitizer);
 
   datasets: Dataset[] = [
+    {
+      name: 'OSINT',
+      service: this.osintS,
+      downloadSize: '0.4 MB',
+      savedSize: '1.5 MB',
+    },
     {
       name: 'UniBench data sample',
       service: this.unibenchS,

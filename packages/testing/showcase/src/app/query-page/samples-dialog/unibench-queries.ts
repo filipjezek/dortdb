@@ -90,7 +90,6 @@ INTERSECT
 // example customer id: 4659
 // example brand: Reebok
 
-
 MATCH (:person {id: 4659})-[:knows]->(person)<-[:hasCreator]-()-[:hasTag]->(tag)
 WHERE EXISTS {
   LANG xquery

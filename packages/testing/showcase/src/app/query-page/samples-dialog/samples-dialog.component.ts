@@ -11,6 +11,7 @@ import { debounceTime, map } from 'rxjs/operators';
 import fuzzysort from 'fuzzysort';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { tpchQueries } from './tpch-queries';
+import { osintQueries } from './osint-queries';
 
 export interface Sample {
   name: string;
@@ -57,6 +58,10 @@ WHERE interests.p->'id' IN (
   ]/PersonId/fn:data()
 )`,
     },
+    ...osintQueries.map<Sample>((sample) => ({
+      ...sample,
+      tags: [...sample.tags, 'osint'],
+    })),
     ...unibenchQueries.map<Sample>(({ query, lang }, i) => ({
       lang,
       name: `Query ${i + 1}`,
