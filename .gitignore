@@ -11,4 +11,4 @@ vitest.config.*.timestamp*
 
 .venv
 
-packages/testing/showcase/public/*.zip
+# packages/testing/showcase/public/*.zip
